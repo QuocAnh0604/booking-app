@@ -31,7 +31,7 @@ export class UserController {
   @Get(':id')
   @HttpCode(HttpStatus.OK)
   @Can(UserPolicy, 'access', (context: ExecutionContext) => [
-    context.switchToHttp().getRequest().params.id,
+    context.switchToHttp().getRequest<{ params: { id: string } }>().params.id,
   ])
   findOne(
     @CurrentUser() user: User,
@@ -43,7 +43,7 @@ export class UserController {
   @Patch(':id')
   @HttpCode(HttpStatus.OK)
   @Can(UserPolicy, 'access', (context: ExecutionContext) => [
-    context.switchToHttp().getRequest().params.id,
+    context.switchToHttp().getRequest<{ params: { id: string } }>().params.id,
   ])
   update(
     @CurrentUser() user: User,

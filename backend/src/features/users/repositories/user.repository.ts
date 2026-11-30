@@ -22,7 +22,11 @@ export class UserRepository {
     return this.repository.findOneBy({ id });
   }
   async findByEmail(email: string): Promise<User | null> {
-    return this.repository.findOneBy({email})
+    return this.repository
+      .createQueryBuilder('user')
+      .addSelect('user.passwordHash')
+      .where('user.email = :email', { email })
+      .getOne();
   }
   async update(id: string, data: DeepPartial<User>): Promise<User | null> {
     await this.repository.update(id, data);
