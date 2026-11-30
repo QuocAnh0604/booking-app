@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { AuthenticationRegistry, JwtBearerProvider, type JwtClaims } from '@nestjs/authentication';
+import {
+  AuthenticationRegistry,
+  JwtBearerProvider,
+  type JwtClaims,
+} from '@nestjs/authentication';
 import type { User } from '../../users/entities/user.entity';
-import { UserService } from 'src/features/users/user.service';
+import { UserService } from '../../users/user.service';
 
 @Injectable()
 export class JwtAuth extends JwtBearerProvider<User> {

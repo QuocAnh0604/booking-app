@@ -1,34 +1,127 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { MonthlyReportQueryDto } from './dto/booking-query.dto';
+import { CurrentUser } from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
 import { BookingService } from './booking.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { UpdateBookingDto } from './dto/update-booking.dto';
+import type { User } from '../users/entities/user.entity';
+import { BookingStatus } from '../../common/enums/booking-status.enum';
 
-@Controller('booking')
+@Controller('bookings')
 export class BookingController {
   constructor(private readonly bookingService: BookingService) {}
 
+  @Post('hold')
+  @HttpCode(HttpStatus.CREATED)
+  @Can.Anyone()
+  hold(@CurrentUser() user: User, @Body() createBookingDto: CreateBookingDto) {
+    return this.bookingService.hold(user, createBookingDto);
+  }
+
   @Post()
-  create(@Body() createBookingDto: CreateBookingDto) {
-    return this.bookingService.create(createBookingDto);
+  @HttpCode(HttpStatus.CREATED)
+  @Can.Anyone()
+  create(
+    @CurrentUser() user: User,
+    @Body() createBookingDto: CreateBookingDto,
+  ) {
+    return this.bookingService.create(user, createBookingDto);
   }
 
   @Get()
-  findAll() {
-    return this.bookingService.findAll();
+  @HttpCode(HttpStatus.OK)
+  @Can.Anyone()
+  findAll(@CurrentUser() user: User) {
+    return this.bookingService.findAll(user);
+  }
+
+  // Declared before ':id' so Express does not route 'reports' into ParseUUIDPipe.
+  @Get('reports/status')
+  @Can.Anyone()
+  reportByStatus(@CurrentUser() user: User) {
+    return this.bookingService.reportByStatus(user);
+  }
+
+  @Get('reports/monthly')
+  @Can.Anyone()
+  reportByMonth(
+    @CurrentUser() user: User,
+    @Query() query: MonthlyReportQueryDto,
+  ) {
+    return this.bookingService.reportByMonth(user, query.year);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.bookingService.findOne(+id);
+  @HttpCode(HttpStatus.OK)
+  @Can.Anyone()
+  findOne(
+    @CurrentUser() user: User,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.bookingService.findOne(user, id);
+  }
+
+  @Patch(':id/confirm')
+  @HttpCode(HttpStatus.OK)
+  @Can.Anyone()
+  confirm(
+    @CurrentUser() user: User,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.bookingService.changeStatus(user, id, BookingStatus.CONFIRMED);
+  }
+
+  @Patch(':id/reject')
+  @HttpCode(HttpStatus.OK)
+  @Can.Anyone()
+  reject(
+    @CurrentUser() user: User,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.bookingService.changeStatus(user, id, BookingStatus.REJECTED);
+  }
+
+  @Patch(':id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @Can.Anyone()
+  cancel(
+    @CurrentUser() user: User,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.bookingService.cancel(user, id);
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateBookingDto: UpdateBookingDto) {
-    return this.bookingService.update(+id, updateBookingDto);
+  @HttpCode(HttpStatus.OK)
+  @Can.Anyone()
+  update(
+    @CurrentUser() user: User,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() updateBookingDto: UpdateBookingDto,
+  ) {
+    return this.bookingService.update(user, id, updateBookingDto);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.bookingService.remove(+id);
+  @HttpCode(HttpStatus.OK)
+  @Can.Anyone()
+  remove(
+    @CurrentUser() user: User,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.bookingService.remove(user, id);
   }
 }

@@ -7,6 +7,6 @@ import { JwtAuth } from './dto/jwt.auth';
 @Module({
   imports: [UserModule],
   controllers: [AuthController],
-  providers: [AuthService,JwtAuth],
+  providers: [AuthService, JwtAuth],
 })
 export class AuthModule {}

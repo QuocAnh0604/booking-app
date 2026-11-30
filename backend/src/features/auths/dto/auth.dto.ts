@@ -6,7 +6,7 @@ import {
   Matches,
   MinLength,
 } from 'class-validator';
-import { MatchField } from 'src/common/decorators/match.decorator';
+import { MatchField } from '../../../common/decorators/match.decorator';
 export class LoginDto {
   @IsEmail()
   email!: string;
@@ -28,6 +28,6 @@ export class RegisterDto extends LoginDto {
 
   @IsString()
   @IsNotEmpty()
-  @MatchField('password', {message: 'Confirm password must match password'})
+  @MatchField('password', { message: 'Confirm password must match password' })
   confirmPassword!: string;
 }
