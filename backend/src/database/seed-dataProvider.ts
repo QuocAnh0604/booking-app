@@ -6,6 +6,7 @@ type SeedProvider = {
   id: string;
   name: string;
   address: string;
+  phoneNumber: string;
   description: string;
   imageUrl: string;
 };
@@ -19,6 +20,7 @@ const seedProviders: SeedProvider[] = [
     id: '11111111-1111-4111-8111-111111111111',
     name: 'Sunrise Hotel',
     address: '12 Nguyen Hue, District 1, Ho Chi Minh City',
+    phoneNumber: '+84 28 1234 5678',
     description: 'A central hotel with accommodation and wellness services.',
     imageUrl: 'https://images.example.com/providers/sunrise-hotel.jpg',
   },
@@ -26,6 +28,7 @@ const seedProviders: SeedProvider[] = [
     id: '22222222-2222-4222-8222-222222222222',
     name: 'Green Bay Resort',
     address: '88 Tran Phu, Nha Trang, Khanh Hoa',
+    phoneNumber: '+84 258 987 6543',
     description: 'A seaside resort offering relaxation and family services.',
     imageUrl: 'https://images.example.com/providers/green-bay-resort.jpg',
   },
@@ -44,6 +47,7 @@ async function seedProvider(
     id: existing?.id ?? input.id,
     name: input.name,
     address: input.address,
+    phoneNumber: input.phoneNumber,
     description: input.description,
     imageUrl: input.imageUrl,
   });

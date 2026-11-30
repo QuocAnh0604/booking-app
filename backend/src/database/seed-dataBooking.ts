@@ -1,14 +1,14 @@
 import 'dotenv/config';
 import dataSource from './data-source';
 import { Booking } from '../features/bookings/entities/booking.entity';
-import { Service } from '../features/services/entities/service.entity';
+import { Court } from '../features/courts/entities/court.entity';
 import { User } from '../features/users/entities/user.entity';
 import { BookingStatus } from '../common/enums/booking-status.enum';
 
 type SeedBooking = {
   id: string;
   userEmail: string;
-  serviceId: string;
+  courtId: string;
   startAt: string;
   endAt: string;
   quantity: number;
@@ -21,7 +21,7 @@ const seedBookings: SeedBooking[] = [
   {
     id: 'c1111111-1111-4111-8111-111111111111',
     userEmail: 'customer1@booking.local',
-    serviceId: 'b1111111-1111-4111-8111-111111111111',
+    courtId: 'b1111111-1111-4111-8111-111111111111',
     startAt: '2026-12-10T09:00:00.000Z',
     endAt: '2026-12-10T10:00:00.000Z',
     quantity: 1,
@@ -32,7 +32,7 @@ const seedBookings: SeedBooking[] = [
   {
     id: 'c2222222-2222-4222-8222-222222222222',
     userEmail: 'customer1@booking.local',
-    serviceId: 'b2222222-2222-4222-8222-222222222221',
+    courtId: 'b2222222-2222-4222-8222-222222222221',
     startAt: '2026-12-11T01:00:00.000Z',
     endAt: '2026-12-11T02:00:00.000Z',
     quantity: 2,
@@ -43,7 +43,7 @@ const seedBookings: SeedBooking[] = [
   {
     id: 'c3333333-3333-4333-8333-333333333333',
     userEmail: 'customer2@booking.local',
-    serviceId: 'b3333333-3333-4333-8333-333333333331',
+    courtId: 'b3333333-3333-4333-8333-333333333331',
     startAt: '2026-12-12T02:00:00.000Z',
     endAt: '2026-12-12T06:00:00.000Z',
     quantity: 2,
@@ -54,7 +54,7 @@ const seedBookings: SeedBooking[] = [
   {
     id: 'c4444444-4444-4444-8444-444444444444',
     userEmail: 'customer2@booking.local',
-    serviceId: 'b4444444-4444-4444-8444-444444444442',
+    courtId: 'b4444444-4444-4444-8444-444444444442',
     startAt: '2026-12-13T03:00:00.000Z',
     endAt: '2026-12-13T05:00:00.000Z',
     quantity: 2,
@@ -70,17 +70,17 @@ async function main(): Promise<void> {
   try {
     const bookingRepository = dataSource.getRepository(Booking);
     const userRepository = dataSource.getRepository(User);
-    const serviceRepository = dataSource.getRepository(Service);
+    const courtRepository = dataSource.getRepository(Court);
 
     for (const input of seedBookings) {
-      const [user, service] = await Promise.all([
+      const [user, court] = await Promise.all([
         userRepository.findOneBy({ email: input.userEmail }),
-        serviceRepository.findOneBy({ id: input.serviceId }),
+        courtRepository.findOneBy({ id: input.courtId }),
       ]);
 
-      if (!user || !service) {
+      if (!user || !court) {
         throw new Error(
-          `Missing user/service for booking ${input.id}. Run user and service seeds first.`,
+          `Missing user/court for booking ${input.id}. Run user and court seeds first.`,
         );
       }
 
@@ -88,10 +88,11 @@ async function main(): Promise<void> {
         bookingRepository.create({
           id: input.id,
           userId: user.id,
-          serviceId: service.id,
+          courtId: court.id,
           startAt: new Date(input.startAt),
           endAt: new Date(input.endAt),
           quantity: input.quantity,
+          unitPrice: court.basePrice.toFixed(2),
           totalPrice: input.totalPrice,
           status: input.status,
           note: input.note,
