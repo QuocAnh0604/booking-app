@@ -1,0 +1,52 @@
+/* Sân Nhà theme: cherry red, white and navy — based on frontend/design.md. */
+:root {
+  --bg: #ffffff;
+  --card: #ffffff;
+  --ink: #0f172a;
+  --mute: #475569;
+  --line: #e2e8f0;
+  --pri: #dc2f3b;
+  --pri-hover: #b91c2e;
+  --pri-ink: #ffffff;
+  --hold: #fef0c7;
+  --focus: #fca5a5;
+  --tint: #fff5f5;
+  --tint-2: #fde8e8;
+  --tint-3: #f5b5ba;
+  --red-ink: #7f1d1d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f172a;
+    --card: #172033;
+    --ink: #ffffff;
+    --mute: #cbd5e1;
+    --line: #334155;
+    --pri: #dc2f3b;
+    --pri-hover: #b91c2e;
+    --pri-ink: #ffffff;
+  }
+}
+
+:focus-visible { outline-color: var(--focus); }
+.btn:hover:not(:disabled) { background: var(--pri-hover); }
+.btn.ghost:hover:not(:disabled) { background: var(--tint-2); }
+.slot:hover:not(:disabled) { background: color-mix(in srgb, var(--pri) 10%, var(--card)); }
+.slot.sel { background: var(--pri); border-color: var(--pri); }
+.chip.on { background: var(--ink); border-color: var(--ink); }
+.vimg { background: var(--tint-2); color: var(--red-ink); }
+.landing-hero { background: linear-gradient(135deg, var(--tint) 0%, var(--bg) 62%, var(--tint-2) 100%); }
+.visual-glow { background: var(--tint-3); }
+.court-art { background: linear-gradient(90deg, transparent 49%, rgba(255,255,255,.85) 49%, rgba(255,255,255,.85) 51%, transparent 51%), linear-gradient(0deg, transparent 48%, rgba(255,255,255,.85) 48%, rgba(255,255,255,.85) 52%, transparent 52%), var(--pri); box-shadow: 20px 22px 0 var(--tint-2); }
+.category-section { background: var(--card); }
+.category-card { background: var(--tint); }
+.category-icon { color: var(--pri); background: var(--tint-2); }
+.trust-section { background: var(--tint); }
+.process-section, .landing-footer { background: var(--ink); }
+.landing-cta { background: var(--pri); }
+.venue-art-1 { background: linear-gradient(135deg, var(--pri), var(--tint-3)); }
+.venue-art-2 { background: linear-gradient(135deg, var(--tint-3), var(--tint-2)); }
+.venue-art-3 { background: linear-gradient(135deg, var(--ink), #475569); }
+.loading-orb { border-top-color: var(--pri); }
+.error-icon { color: var(--red-ink); background: var(--tint-2); }
