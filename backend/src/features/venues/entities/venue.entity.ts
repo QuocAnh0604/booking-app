@@ -11,7 +11,6 @@ import {
 } from 'typeorm';
 import { Provider } from '../../providers/entities/provider.entity';
 import { Court } from '../../courts/entities/court.entity';
-import { StaffScope } from '../../staff-scopes/entities/staff-scope.entity';
 
 export enum VenueStatus {
   ACTIVE = 'ACTIVE',
@@ -57,9 +56,6 @@ export class Venue {
 
   @OneToMany(() => Court, (court) => court.venue)
   courts!: Court[];
-
-  @OneToMany(() => StaffScope, (staffScope) => staffScope.venue)
-  staffScopes!: StaffScope[];
 
   @CreateDateColumn({ type: 'timestamp' })
   createdAt!: Date;

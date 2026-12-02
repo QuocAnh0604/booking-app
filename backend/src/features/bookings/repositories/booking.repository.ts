@@ -6,6 +6,7 @@ import {
   LessThanOrEqual,
   Repository,
 } from 'typeorm';
+import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { Booking } from '../entities/booking.entity';
 import { BookingStatus } from '../../../common/enums/booking-status.enum';
 
@@ -49,7 +50,7 @@ export class BookingRepository {
     id: string,
     data: DeepPartial<Booking>,
   ): Promise<Booking | null> {
-    await this.repository.update(id, data);
+    await this.repository.update(id, data as QueryDeepPartialEntity<Booking>);
     return this.findById(id);
   }
 

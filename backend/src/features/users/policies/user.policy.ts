@@ -7,15 +7,15 @@ export class UserPolicy implements PolicyBefore<User> {
     if (user?.role === Role.ADMIN) return true;
   }
 
-  create(_user: User | null) {
-    return false;
-  } // chỉ ADMIN
-  list(_user: User | null) {
-    return false;
-  } // chỉ ADMIN
-  remove(_user: User | null) {
-    return false;
-  } // chỉ ADMIN
+  create(user: User | null) {
+    return user?.role === Role.ADMIN;
+  }
+  list(user: User | null) {
+    return user?.role === Role.ADMIN;
+  }
+  remove(user: User | null) {
+    return user?.role === Role.ADMIN;
+  }
 
   // xem / sửa chính mình
   access(user: User | null, targetId: string) {

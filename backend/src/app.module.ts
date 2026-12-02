@@ -24,12 +24,10 @@ import { VenueModule } from './features/venues/venue.module';
 import { CourtModule } from './features/courts/court.module';
 import { VenuePolicy } from './features/venues/venue.policy';
 import { CourtPolicy } from './features/courts/court.policy';
-import { StaffScope } from './features/staff-scopes/entities/staff-scope.entity';
-import { StaffScopesModule } from './features/staff-scopes/staff-scopes.module';
-import { StaffScopesPolicy } from './features/staff-scopes/staff-scopes.policy';
 import { CourtPricingRule } from './features/pricing-rules/entities/court-pricing-rule.entity';
 import { PricingRuleModule } from './features/pricing-rules/pricing-rule.module';
 import { PricingRulePolicy } from './features/pricing-rules/pricing-rule.policy';
+import { RefreshToken } from './features/auths/entities/refresh-token.entity';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -52,8 +50,8 @@ import { PricingRulePolicy } from './features/pricing-rules/pricing-rule.policy'
           Booking,
           Venue,
           Court,
-          StaffScope,
           CourtPricingRule,
+          RefreshToken,
         ],
       }),
     }),
@@ -70,7 +68,7 @@ import { PricingRulePolicy } from './features/pricing-rules/pricing-rule.policy'
           key: config.getOrThrow<string>('JWT_REFRESH_TOKEN'),
           ttl: config.get<string>('JWT_REFRESH_TTL', '7d') as Duration,
         },
-        allowInMemoryStorage: true,
+        allowInMemoryStorage: false,
       }),
     }),
     AuthorizationModule.forRoot({
@@ -80,7 +78,6 @@ import { PricingRulePolicy } from './features/pricing-rules/pricing-rule.policy'
         ProvidersPolicy,
         VenuePolicy,
         CourtPolicy,
-        StaffScopesPolicy,
         PricingRulePolicy,
       ],
     }),
@@ -91,7 +88,6 @@ import { PricingRulePolicy } from './features/pricing-rules/pricing-rule.policy'
     BookingModule,
     VenueModule,
     CourtModule,
-    StaffScopesModule,
     PricingRuleModule,
   ],
   controllers: [AppController],

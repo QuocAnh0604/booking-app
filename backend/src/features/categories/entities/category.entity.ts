@@ -8,7 +8,6 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Court } from '../../courts/entities/court.entity';
-import { StaffScope } from '../../staff-scopes/entities/staff-scope.entity';
 
 @Entity('categories')
 @Index(['slug'], { unique: true })
@@ -27,9 +26,6 @@ export class Category {
 
   @OneToMany(() => Court, (court) => court.category)
   courts!: Court[];
-
-  @OneToMany(() => StaffScope, (staffScope) => staffScope.category)
-  staffScopes!: StaffScope[];
 
   @CreateDateColumn({ type: 'timestamp' })
   createdAt!: Date;

@@ -22,7 +22,12 @@ describe('AuthService', () => {
       refresh: jest.fn(async () => ({ accessToken: 'a2' })),
       revoke: jest.fn(async () => undefined),
     };
-    service = new AuthService(users as never, hasher as never, tokens as never);
+    service = new AuthService(
+      users as never,
+      hasher as never,
+      tokens as never,
+      { findUserId: jest.fn(async () => undefined) } as never,
+    );
   });
 
   it('registers with a hashed password and normalized email', async () => {
@@ -84,7 +89,9 @@ describe('AuthService', () => {
     await expect(service.refresh('r')).resolves.toEqual({ accessToken: 'a2' });
     await service.logout('r');
     expect(tokens.revoke).toHaveBeenCalledWith('r');
-    expect(() => service.refresh(' ')).toThrow(UnauthorizedException);
+    await expect(service.refresh(' ')).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
     expect(() => service.logout('')).toThrow(UnauthorizedException);
   });
 });

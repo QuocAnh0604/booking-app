@@ -8,7 +8,7 @@ import {
 } from 'typeorm';
 import { Role } from '../../../common/enums/role.enum';
 import { Booking } from '../../bookings/entities/booking.entity';
-import { StaffScope } from '../../staff-scopes/entities/staff-scope.entity';
+import { RefreshToken } from '../../auths/entities/refresh-token.entity';
 
 @Entity('users')
 export class User {
@@ -37,6 +37,6 @@ export class User {
   @OneToMany(() => Booking, (booking) => booking.user)
   bookings!: Booking[];
 
-  @OneToMany(() => StaffScope, (staffScope) => staffScope.user)
-  staffScopes!: StaffScope[];
+  @OneToMany(() => RefreshToken, (refreshToken) => refreshToken.user)
+  refreshTokens!: RefreshToken[];
 }

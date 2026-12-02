@@ -3,10 +3,15 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { PasswordHasher, TokenService } from '@nestjs/authentication';
+import {
+  PasswordHasher,
+  RefreshTokenError,
+  TokenService,
+} from '@nestjs/authentication';
 import { UserService } from '../users/user.service';
 import { LoginDto } from './dto/auth.dto';
 import { RegisterDto } from './dto/auth.dto';
+import { RefreshTokenStore } from './stores/refresh-token.store';
 
 @Injectable()
 export class AuthService {
@@ -14,6 +19,7 @@ export class AuthService {
     private readonly usersService: UserService,
     private readonly passwordHasher: PasswordHasher,
     private readonly tokenService: TokenService,
+    private readonly refreshTokens: RefreshTokenStore,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -59,11 +65,27 @@ export class AuthService {
     return this.tokenService.issue(String(user.id), { method: 'password' });
   }
 
-  refresh(refreshToken: string) {
+  async refresh(refreshToken: string) {
     if (typeof refreshToken !== 'string' || !refreshToken.trim()) {
       throw new UnauthorizedException('Invalid refresh token');
     }
-    return this.tokenService.refresh(refreshToken);
+
+    // Keep the owner before TokenService spends the token. It is used only
+    // when the library reports a reuse, in which case every active device is
+    // signed out; ordinary refresh failures reveal nothing further.
+    const userId = await this.refreshTokens.findUserId(refreshToken);
+    try {
+      return await this.tokenService.refresh(refreshToken);
+    } catch (error) {
+      if (
+        error instanceof RefreshTokenError &&
+        error.reason === 'reused' &&
+        userId
+      ) {
+        await this.refreshTokens.revokeUserRefreshTokens(userId);
+      }
+      throw error;
+    }
   }
 
   logout(refreshToken: string) {

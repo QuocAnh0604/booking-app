@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DeepPartial, Repository } from 'typeorm';
+import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { User } from '../entities/user.entity';
 
 @Injectable()
@@ -29,7 +30,7 @@ export class UserRepository {
       .getOne();
   }
   async update(id: string, data: DeepPartial<User>): Promise<User | null> {
-    await this.repository.update(id, data);
+    await this.repository.update(id, data as QueryDeepPartialEntity<User>);
     return this.findById(id);
   }
 
