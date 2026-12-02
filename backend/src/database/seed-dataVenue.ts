@@ -3,21 +3,20 @@ import dataSource from './data-source';
 import { Provider } from '../features/providers/entities/provider.entity';
 import { Venue, VenueStatus } from '../features/venues/entities/venue.entity';
 
+const uuid = (prefix: string, n: number) =>
+  `${prefix}-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+// providerId là giả định (mock không có quan hệ này).
+// phoneNumber lấy theo provider vì mock venue không có số điện thoại.
 const seedVenues = [
-  {
-    id: 'd1111111-1111-4111-8111-111111111111',
-    providerId: '11111111-1111-4111-8111-111111111111',
-    name: 'Smash Zone District 1',
-    address: '12 Nguyen Hue, District 1, Ho Chi Minh City',
-    phoneNumber: '+84 28 1234 5678',
-  },
-  {
-    id: 'd2222222-2222-4222-8222-222222222222',
-    providerId: '22222222-2222-4222-8222-222222222222',
-    name: 'Green Bay Sports Nha Trang',
-    address: '88 Tran Phu, Nha Trang, Khanh Hoa',
-    phoneNumber: '+84 258 987 6543',
-  },
+  { n: 1, providerId: 1, name: 'Cầu lông Thăng Long', address: '12 Trần Duy Hưng, Cầu Giấy', phoneNumber: '024 3333 4444' },
+  { n: 2, providerId: 1, name: 'Pickle Zone Q7', address: '45 Nguyễn Thị Thập, Quận 7', phoneNumber: '024 3333 4444' },
+  { n: 3, providerId: 1, name: 'Sân 5 người Hòa Bình', address: '8 Khuất Duy Tiến, Thanh Xuân', phoneNumber: '024 3333 4444' },
+  { n: 4, providerId: 3, name: 'Tennis Tây Hồ', address: '99 Xuân Diệu, Tây Hồ', phoneNumber: '024 3777 8888' },
+  { n: 5, providerId: 2, name: 'Badminton Riverside', address: '28 Nguyễn Văn Cừ, Long Biên', phoneNumber: '024 3555 6666' },
+  { n: 6, providerId: 2, name: 'Paddle Garden', address: '18 Hàm Nghi, Nam Từ Liêm', phoneNumber: '024 3555 6666' },
+  { n: 7, providerId: 2, name: 'Sân Cỏ Đông', address: '55 Tam Trinh, Hoàng Mai', phoneNumber: '024 3555 6666' },
+  { n: 8, providerId: 3, name: 'West Lake Tennis Club', address: '10 Lạc Long Quân, Tây Hồ', phoneNumber: '024 3777 8888' },
 ];
 
 async function main(): Promise<void> {
@@ -25,14 +24,21 @@ async function main(): Promise<void> {
   try {
     const repository = dataSource.getRepository(Venue);
     const providers = dataSource.getRepository(Provider);
-    for (const input of seedVenues) {
-      if (!(await providers.findOneBy({ id: input.providerId }))) {
-        throw new Error(`Missing provider for venue ${input.name}`);
+
+    for (const { n, providerId, ...rest } of seedVenues) {
+      const pid = uuid('11111111', providerId);
+      if (!(await providers.findOneBy({ id: pid }))) {
+        throw new Error(`Missing provider for venue ${rest.name}. Run the provider seed first.`);
       }
       await repository.save(
-        repository.create({ ...input, status: VenueStatus.ACTIVE }),
+        repository.create({
+          id: uuid('d0000000', n),
+          providerId: pid,
+          ...rest,
+          status: VenueStatus.ACTIVE,
+        }),
       );
-      console.log(`Created or updated venue: ${input.name}`);
+      console.log(`Created or updated venue: ${rest.name}`);
     }
   } finally {
     await dataSource.destroy();

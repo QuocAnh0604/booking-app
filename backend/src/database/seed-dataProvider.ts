@@ -2,68 +2,43 @@ import 'dotenv/config';
 import dataSource from './data-source';
 import { Provider } from '../features/providers/entities/provider.entity';
 
-type SeedProvider = {
-  id: string;
-  name: string;
-  address: string;
-  phoneNumber: string;
-  description: string;
-  imageUrl: string;
-};
+const uuid = (prefix: string, n: number) =>
+  `${prefix}-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-/**
- * Demo providers used by the provider/category/service seed files.
- * The fixed IDs make relationships between seed files predictable.
- */
-const seedProviders: SeedProvider[] = [
+const seedProviders = [
   {
-    id: '11111111-1111-4111-8111-111111111111',
-    name: 'Sunrise Hotel',
-    address: '12 Nguyen Hue, District 1, Ho Chi Minh City',
-    phoneNumber: '+84 28 1234 5678',
-    description: 'A central hotel with accommodation and wellness services.',
-    imageUrl: 'https://images.example.com/providers/sunrise-hotel.jpg',
+    id: uuid('11111111', 1),
+    name: 'Công ty Thăng Long Sports',
+    address: '12 Trần Duy Hưng, Cầu Giấy, Hà Nội',
+    phoneNumber: '024 3333 4444',
+    description: 'Đơn vị vận hành sân thể thao. Email: contact@thanglong.vn',
+    imageUrl: 'https://images.example.com/providers/thanglong.jpg',
   },
   {
-    id: '22222222-2222-4222-8222-222222222222',
-    name: 'Green Bay Resort',
-    address: '88 Tran Phu, Nha Trang, Khanh Hoa',
-    phoneNumber: '+84 258 987 6543',
-    description: 'A seaside resort offering relaxation and family services.',
-    imageUrl: 'https://images.example.com/providers/green-bay-resort.jpg',
+    id: uuid('11111111', 2),
+    name: 'Riverside Active Group',
+    address: '28 Nguyễn Văn Cừ, Long Biên, Hà Nội',
+    phoneNumber: '024 3555 6666',
+    description: 'Đơn vị vận hành sân thể thao. Email: hello@riverside.vn',
+    imageUrl: 'https://images.example.com/providers/riverside.jpg',
+  },
+  {
+    id: uuid('11111111', 3),
+    name: 'West Lake Sport Co.',
+    address: '10 Lạc Long Quân, Tây Hồ, Hà Nội',
+    phoneNumber: '024 3777 8888',
+    description: 'Đơn vị vận hành sân thể thao. Email: support@westlake.vn',
+    imageUrl: 'https://images.example.com/providers/westlake.jpg',
   },
 ];
 
-async function seedProvider(
-  repository: ReturnType<typeof dataSource.getRepository<Provider>>,
-  input: SeedProvider,
-): Promise<void> {
-  const existing = await repository.findOne({
-    where: { name: input.name, address: input.address },
-  });
-
-  const provider = repository.create({
-    ...(existing ?? {}),
-    id: existing?.id ?? input.id,
-    name: input.name,
-    address: input.address,
-    phoneNumber: input.phoneNumber,
-    description: input.description,
-    imageUrl: input.imageUrl,
-  });
-
-  await repository.save(provider);
-  console.log(`${existing ? 'Updated' : 'Created'} provider: ${input.name}`);
-}
-
 async function main(): Promise<void> {
   await dataSource.initialize();
-
   try {
     const repository = dataSource.getRepository(Provider);
-
-    for (const provider of seedProviders) {
-      await seedProvider(repository, provider);
+    for (const input of seedProviders) {
+      await repository.save(repository.create(input));
+      console.log(`Created or updated provider: ${input.name}`);
     }
   } finally {
     await dataSource.destroy();

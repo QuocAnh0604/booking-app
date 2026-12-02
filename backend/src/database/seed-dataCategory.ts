@@ -2,31 +2,14 @@ import 'dotenv/config';
 import dataSource from './data-source';
 import { Category } from '../features/categories/entities/category.entity';
 
+const uuid = (prefix: string, n: number) =>
+  `${prefix}-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
 const seedCategories = [
-  {
-    id: 'a1111111-1111-4111-8111-111111111111',
-    slug: 'badminton',
-    name: 'Badminton',
-    description: 'Sân cầu lông.',
-  },
-  {
-    id: 'a2222222-2222-4222-8222-222222222222',
-    slug: 'pickleball',
-    name: 'Pickleball',
-    description: 'Sân pickleball.',
-  },
-  {
-    id: 'a3333333-3333-4333-8333-333333333333',
-    slug: 'tennis',
-    name: 'Tennis',
-    description: 'Sân tennis.',
-  },
-  {
-    id: 'a4444444-4444-4444-8444-444444444444',
-    slug: 'football',
-    name: 'Football',
-    description: 'Sân bóng đá.',
-  },
+  { id: uuid('a0000000', 1), slug: 'badminton', name: 'Cầu lông', description: 'Sân cầu lông.' },
+  { id: uuid('a0000000', 2), slug: 'pickleball', name: 'Pickleball', description: 'Sân pickleball.' },
+  { id: uuid('a0000000', 3), slug: 'football', name: 'Bóng đá mini', description: 'Sân bóng đá mini.' },
+  { id: uuid('a0000000', 4), slug: 'tennis', name: 'Tennis', description: 'Sân tennis.' },
 ];
 
 async function main(): Promise<void> {
