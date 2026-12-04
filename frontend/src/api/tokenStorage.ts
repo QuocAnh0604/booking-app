@@ -1,17 +1,17 @@
-import type { AuthTokens } from './auth';
+import type { AuthTokens } from '../types';
 
-const ACCESS = 'accessToken';
-const REFRESH = 'refreshToken';
+const ACCESS_KEY = 'accessToken';
+const REFRESH_KEY = 'refreshToken';
 
 export const tokenStorage = {
-  access: () => localStorage.getItem(ACCESS),
-  refresh: () => localStorage.getItem(REFRESH),
-  set: (t: AuthTokens) => {
-    localStorage.setItem(ACCESS, t.accessToken);
-    localStorage.setItem(REFRESH, t.refreshToken);
+  access: (): string | null => localStorage.getItem(ACCESS_KEY),
+  refresh: (): string | null => localStorage.getItem(REFRESH_KEY),
+  set: (tokens: AuthTokens): void => {
+    localStorage.setItem(ACCESS_KEY, tokens.accessToken);
+    localStorage.setItem(REFRESH_KEY, tokens.refreshToken);
   },
-  clear: () => {
-    localStorage.removeItem(ACCESS);
-    localStorage.removeItem(REFRESH);
+  clear: (): void => {
+    localStorage.removeItem(ACCESS_KEY);
+    localStorage.removeItem(REFRESH_KEY);
   },
 };

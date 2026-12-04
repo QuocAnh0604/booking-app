@@ -1,0 +1,13 @@
+html {
+  scroll-behavior: smooth;
+}
+
+.landing-section {
+  scroll-margin-top: 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

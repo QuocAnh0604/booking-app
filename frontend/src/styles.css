@@ -17,7 +17,7 @@ label{display:block;font-weight:500;margin:12px 0 4px}
 .logo{font-weight:800;font-size:20px;text-decoration:none}.logo i{display:inline-block;width:18px;height:12px;border:2px solid var(--pri);margin-right:6px;position:relative;top:1px}
 .nav nav{display:flex;gap:18px}.nav nav a{text-decoration:none;color:var(--mute)}
 .badge{font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;border:1px solid currentColor}
-.b-wait{color:#b58500}.b-ok{color:var(--ok)}.b-no{color:var(--bad)}
+.b-wait{color:#b58500}.b-info{color:#2563eb}.b-ok{color:var(--ok)}.b-no{color:var(--bad)}
 .chips{display:flex;gap:8px;flex-wrap:wrap}.chip{padding:6px 14px;border:1px solid var(--line);border-radius:99px;background:var(--card);cursor:pointer}.chip.on{background:var(--pri);color:var(--pri-ink);border-color:var(--pri)}
 .hero{display:grid;grid-template-columns:1.1fr .9fr;gap:32px;align-items:center;padding:48px 0}
 .court{aspect-ratio:4/3;border:3px solid var(--pri);border-radius:6px;position:relative;background:linear-gradient(var(--pri) 0 0) center/3px 100% no-repeat,linear-gradient(var(--pri) 0 0) center/100% 3px no-repeat}
@@ -27,12 +27,20 @@ label{display:block;font-weight:500;margin:12px 0 4px}
 .slot{font:inherit;padding:8px 4px;border:1px solid var(--pri);border-radius:8px;background:none;color:var(--ink);cursor:pointer;text-align:center;transition:transform .18s ease,background .18s ease,border-color .18s ease}
 .slot:hover:not(:disabled){transform:translateY(-2px);background:color-mix(in srgb,var(--pri) 10%,var(--card))}.slot:active:not(:disabled){transform:scale(.96)}
 .slot small{display:block;color:var(--mute)}
-.slot[disabled]{border-color:var(--line);color:var(--mute);text-decoration:line-through;cursor:not-allowed}
+.slot[disabled]{cursor:not-allowed}
+.slot.slot-confirmed{background:#d1fae5;border-color:#198754;color:#146c43}
+.slot.slot-held{background:#fff3cd;border-color:#d39e00;color:#856404}
+.slot.slot-pending{background:#dbeafe;border-color:#2563eb;color:#1e40af}
 .slot.sel{background:var(--pri);color:var(--pri-ink)}.slot.sel small{color:inherit}
+.slot-legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;color:var(--mute);font-size:13px}
+.slot-legend span{display:inline-flex;align-items:center;gap:6px}
+.slot-legend-dot{width:11px;height:11px;border-radius:50%;display:inline-block}
+.slot-legend-confirmed{background:#198754}.slot-legend-held{background:#d39e00}.slot-legend-pending{background:#2563eb}
 .cols{display:grid;grid-template-columns:2fr 1fr;gap:16px}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-weight:500}
 .tw{overflow-x:auto}
-.admin{display:grid;grid-template-columns:210px 1fr;min-height:70vh}
+.admin,.app-shell{display:grid;grid-template-columns:210px 1fr;min-height:70vh}
+.app-content{min-width:0}
 .side{background:var(--card);border-right:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:4px}
 .side a{padding:8px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}.side a.on{background:var(--bg);color:var(--ink);font-weight:700}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}.stat b{font-size:30px;display:block}
@@ -40,7 +48,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;bor
 .cal td,.cal th{padding:4px;text-align:center;border:1px solid var(--line);font-size:12px;min-width:70px}.cal .o{background:color-mix(in srgb,var(--pri) 25%,transparent)}.cal .h{background:color-mix(in srgb,var(--hold) 40%,transparent)}.cal .x{background:var(--line)}
 .auth{max-width:400px;margin:48px auto}.venue-card{transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}.venue-card:hover{transform:translateY(-5px);border-color:color-mix(in srgb,var(--pri) 55%,var(--line));box-shadow:0 14px 28px color-mix(in srgb,var(--ink) 12%,transparent)}
 .auth-demo{max-width:400px;margin:-32px auto 48px;font-size:12px;line-height:1.8}.auth-demo span{font-weight:700;color:var(--pri)}.auth-demo code{font-family:inherit;color:var(--mute)}
-@media(max-width:760px){.hero,.cols,.admin{grid-template-columns:1fr}.side{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.nav nav{display:none}}
+@media(max-width:760px){.hero,.cols,.admin,.app-shell{grid-template-columns:1fr}.side{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.nav nav{display:none}}
 @media(prefers-reduced-motion:no-preference){.slot,.btn{transition:background .15s}}
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:20;padding:16px;animation:veil-in .18s ease both}
 .modal{background:var(--card);border-radius:var(--r);padding:20px;max-width:440px;width:100%;animation:dialog-in .22s cubic-bezier(.2,.8,.2,1) both}
@@ -54,11 +62,13 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;bor
 
 /* Motion is deliberately limited to navigation, feedback and court interaction. */
 @keyframes page-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+@keyframes page-transition-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes veil-in{from{opacity:0}to{opacity:1}}
 @keyframes dialog-in{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 @keyframes toast-in{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
 @keyframes glow-breathe{0%,100%{transform:scale(.96);opacity:.7}50%{transform:scale(1.03);opacity:1}}
 .wrap,.admin .main,.landing-hero{animation:page-in .42s ease both}.visual-glow{animation:glow-breathe 5s ease-in-out infinite;transform-origin:center}
+.page-transition{animation:page-transition-in .34s cubic-bezier(.2,.8,.2,1) both;will-change:opacity,transform}
 .sk1{background:linear-gradient(90deg,var(--line) 25%,color-mix(in srgb,var(--card) 65%,var(--line)) 50%,var(--line) 75%);background-size:220% 100%;animation:shimmer 1.4s linear infinite}@keyframes shimmer{to{background-position:-220% 0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
 
