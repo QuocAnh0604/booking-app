@@ -28,6 +28,12 @@ export class RegisterDto extends LoginDto {
 
   @IsString()
   @IsNotEmpty()
+  @Length(9, 20)
+  @Matches(/^\+?[0-9]+$/, { message: 'phone must contain only digits' })
+  phone!: string;
+
+  @IsString()
+  @IsNotEmpty()
   @MatchField('password', { message: 'Confirm password must match password' })
   confirmPassword!: string;
 }

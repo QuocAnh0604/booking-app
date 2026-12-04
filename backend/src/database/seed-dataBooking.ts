@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { Logger } from '@nestjs/common';
 import dataSource from './data-source';
 import { Booking } from '../features/bookings/entities/booking.entity';
 import { Court } from '../features/courts/entities/court.entity';
@@ -7,6 +8,7 @@ import { BookingStatus } from '../common/enums/booking-status.enum';
 
 const uuid = (prefix: string, n: number) =>
   `${prefix}-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const logger = new Logger('SeedBookings');
 
 // Mock lưu giờ theo giờ Việt Nam, nên đổi sang thời điểm tuyệt đối bằng offset +07:00.
 const at = (date: string, hour: number) =>
@@ -25,14 +27,94 @@ type SeedBooking = {
 };
 
 const seedBookings: SeedBooking[] = [
-  { id: 1042, userEmail: 'an@email.com', courtNo: 2, date: '2026-12-01', from: 18, to: 20, totalPrice: 240_000, status: BookingStatus.PENDING, reason: '' },
-  { id: 1041, userEmail: 'binh@email.com', courtNo: 5, date: '2026-11-28', from: 7, to: 8, totalPrice: 150_000, status: BookingStatus.CONFIRMED, reason: '' },
-  { id: 1040, userEmail: 'chi@email.com', courtNo: 12, date: '2026-11-30', from: 19, to: 21, totalPrice: 800_000, status: BookingStatus.REJECTED, reason: 'Sân bảo trì' },
-  { id: 1039, userEmail: 'duy@email.com', courtNo: 13, date: '2026-12-03', from: 17, to: 19, totalPrice: 520_000, status: BookingStatus.CONFIRMED, reason: '' },
-  { id: 1038, userEmail: 'an@email.com', courtNo: 16, date: '2026-12-04', from: 6, to: 8, totalPrice: 180_000, status: BookingStatus.PENDING, reason: '' },
-  { id: 1037, userEmail: 'mai@email.com', courtNo: 18, date: '2026-12-05', from: 18, to: 20, totalPrice: 500_000, status: BookingStatus.CANCELLED, reason: 'Khách đổi lịch' },
-  { id: 1036, userEmail: 'binh@email.com', courtNo: 20, date: '2026-12-06', from: 20, to: 22, totalPrice: 760_000, status: BookingStatus.PENDING, reason: '' },
-  { id: 1035, userEmail: 'chi@email.com', courtNo: 21, date: '2026-12-07', from: 9, to: 11, totalPrice: 440_000, status: BookingStatus.CONFIRMED, reason: '' },
+  {
+    id: 1042,
+    userEmail: 'an@email.com',
+    courtNo: 2,
+    date: '2026-12-01',
+    from: 18,
+    to: 20,
+    totalPrice: 240_000,
+    status: BookingStatus.PENDING,
+    reason: '',
+  },
+  {
+    id: 1041,
+    userEmail: 'binh@email.com',
+    courtNo: 5,
+    date: '2026-11-28',
+    from: 7,
+    to: 8,
+    totalPrice: 150_000,
+    status: BookingStatus.CONFIRMED,
+    reason: '',
+  },
+  {
+    id: 1040,
+    userEmail: 'chi@email.com',
+    courtNo: 12,
+    date: '2026-11-30',
+    from: 19,
+    to: 21,
+    totalPrice: 800_000,
+    status: BookingStatus.REJECTED,
+    reason: 'Sân bảo trì',
+  },
+  {
+    id: 1039,
+    userEmail: 'duy@email.com',
+    courtNo: 13,
+    date: '2026-12-03',
+    from: 17,
+    to: 19,
+    totalPrice: 520_000,
+    status: BookingStatus.CONFIRMED,
+    reason: '',
+  },
+  {
+    id: 1038,
+    userEmail: 'an@email.com',
+    courtNo: 16,
+    date: '2026-12-04',
+    from: 6,
+    to: 8,
+    totalPrice: 180_000,
+    status: BookingStatus.PENDING,
+    reason: '',
+  },
+  {
+    id: 1037,
+    userEmail: 'mai@email.com',
+    courtNo: 18,
+    date: '2026-12-05',
+    from: 18,
+    to: 20,
+    totalPrice: 500_000,
+    status: BookingStatus.CANCELLED,
+    reason: 'Khách đổi lịch',
+  },
+  {
+    id: 1036,
+    userEmail: 'binh@email.com',
+    courtNo: 20,
+    date: '2026-12-06',
+    from: 20,
+    to: 22,
+    totalPrice: 760_000,
+    status: BookingStatus.PENDING,
+    reason: '',
+  },
+  {
+    id: 1035,
+    userEmail: 'chi@email.com',
+    courtNo: 21,
+    date: '2026-12-07',
+    from: 9,
+    to: 11,
+    totalPrice: 440_000,
+    status: BookingStatus.CONFIRMED,
+    reason: '',
+  },
 ];
 
 async function main(): Promise<void> {
@@ -74,10 +156,11 @@ async function main(): Promise<void> {
           cancelledAt: status === BookingStatus.CANCELLED ? startAt : null,
           cancellationFee: status === BookingStatus.CANCELLED ? '0.00' : null,
           rejectedAt: status === BookingStatus.REJECTED ? startAt : null,
-          rejectionReason: status === BookingStatus.REJECTED ? input.reason : null,
+          rejectionReason:
+            status === BookingStatus.REJECTED ? input.reason : null,
         }),
       );
-      console.log(`Created or updated booking: ${input.id}`);
+      logger.log(`Created or updated booking: ${input.id}`);
     }
   } finally {
     await dataSource.destroy();
@@ -85,6 +168,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  console.error('Failed to seed bookings:', error);
+  logger.error('Failed to seed bookings', error);
   process.exitCode = 1;
 });

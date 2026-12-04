@@ -20,7 +20,8 @@ export class User {
 
   @Column({ length: 255, unique: true })
   email!: string;
-
+  @Column({ length: 20, unique: true })
+  phone!: string;
   // Never loaded by default, so relations (e.g. booking.user) cannot leak it.
   @Column({ type: 'text', select: false })
   passwordHash!: string;

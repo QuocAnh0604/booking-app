@@ -20,5 +20,6 @@ export class CreateCategoryDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   description?: string;
 }

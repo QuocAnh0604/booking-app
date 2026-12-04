@@ -28,11 +28,13 @@ import { CourtPricingRule } from './features/pricing-rules/entities/court-pricin
 import { PricingRuleModule } from './features/pricing-rules/pricing-rule.module';
 import { PricingRulePolicy } from './features/pricing-rules/pricing-rule.policy';
 import { RefreshToken } from './features/auths/entities/refresh-token.entity';
+import { validateEnvironment } from './config/env.validation';
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',
+      validate: validateEnvironment,
     }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],

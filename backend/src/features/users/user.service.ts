@@ -36,6 +36,7 @@ export class UserService {
     const fullName =
       'fullName' in newUser ? newUser.fullName.trim() : newUser.name.trim();
     const email = newUser.email.trim().toLowerCase();
+    const phone = newUser.phone.trim();
 
     if (fullName.length < 1 || fullName.length > 255) {
       throw new BadRequestException(
@@ -46,15 +47,22 @@ export class UserService {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255) {
       throw new BadRequestException('Invalid email');
     }
+    if (!/^\+?[0-9]{9,20}$/.test(phone)) {
+      throw new BadRequestException('Invalid phone');
+    }
 
     if (await this.userRepo.findByEmail(email)) {
       throw new ConflictException('Email already exists');
+    }
+    if (await this.userRepo.findByPhone(phone)) {
+      throw new ConflictException('Phone already exists');
     }
 
     try {
       const user = await this.userRepo.create({
         fullName,
         email,
+        phone,
         passwordHash: passwordHash ?? '',
         role: Role.CUSTOMER,
       });
@@ -120,9 +128,21 @@ export class UserService {
       data.email = email;
     }
 
+    if (updateUserDto.phone !== undefined) {
+      const phone = updateUserDto.phone.trim();
+      if (!/^\+?[0-9]{9,20}$/.test(phone)) {
+        throw new BadRequestException('Invalid phone');
+      }
+      const duplicate = await this.userRepo.findByPhone(phone);
+      if (duplicate && duplicate.id !== id) {
+        throw new ConflictException('Phone already exists');
+      }
+      data.phone = phone;
+    }
+
     if (Object.keys(data).length === 0) {
       throw new BadRequestException(
-        'At least one of name or email is required',
+        'At least one of name, email or phone is required',
       );
     }
 

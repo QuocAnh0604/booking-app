@@ -41,11 +41,28 @@ export class BookingController {
     return this.bookingService.create(user, createBookingDto);
   }
 
+  @Patch(':id/submit-hold')
+  @HttpCode(HttpStatus.OK)
+  @Can.Anyone()
+  submitHold(
+    @CurrentUser() user: User,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.bookingService.submitHold(user, id);
+  }
+
   @Get()
   @HttpCode(HttpStatus.OK)
   @Can.Anyone()
   findAll(@CurrentUser() user: User) {
     return this.bookingService.findAll(user);
+  }
+
+  @Get('management')
+  @HttpCode(HttpStatus.OK)
+  @Can.Anyone()
+  findAllForManagement(@CurrentUser() user: User) {
+    return this.bookingService.findAllForManagement(user);
   }
 
   // Declared before ':id' so Express does not route 'reports' into ParseUUIDPipe.

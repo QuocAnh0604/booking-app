@@ -11,9 +11,9 @@ import { BookingStatus } from '../../common/enums/booking-status.enum';
 import { Role } from '../../common/enums/role.enum';
 import { User } from '../users/entities/user.entity';
 import { Booking } from './entities/booking.entity';
+import { Court, CourtStatus } from '../courts/entities/court.entity';
 import { BookingPolicy } from './booking.policy';
 import { CourtRepository } from '../courts/repositories/court.repository';
-import { CourtStatus } from '../courts/entities/court.entity';
 import { PgError, rethrowAsConflict } from '../../common/utils/db-error';
 import {
   APP_TIME_ZONE,
@@ -22,8 +22,17 @@ import {
 } from '../../common/utils/time';
 import { PricingRuleService } from '../pricing-rules/pricing-rule.service';
 import { assertWithinVenueHours } from '../../common/utils/venue-hours';
+import {
+  assertBookingCanChangeStatus,
+  getStatusTransitionData,
+} from './booking-transition';
 
-const HOLD_MINUTES = 15;
+const HOLD_MINUTES = 10;
+const MINUTES_PER_HOUR = 60;
+const MILLISECONDS_PER_MINUTE = 60_000;
+const CANCELLATION_FREE_HOURS = 24;
+const CANCELLATION_PARTIAL_FEE_HOURS = 6;
+const PARTIAL_CANCELLATION_FEE_RATE = 0.3;
 
 @Injectable()
 export class BookingService {
@@ -34,17 +43,40 @@ export class BookingService {
     private readonly pricing: PricingRuleService,
   ) {}
 
-  create(user: User, dto: CreateBookingDto) {
+  create(user: User, dto: CreateBookingDto): Promise<Booking> {
     return this.book(user, dto, BookingStatus.PENDING, null);
   }
 
-  hold(user: User, dto: CreateBookingDto) {
+  hold(user: User, dto: CreateBookingDto): Promise<Booking> {
     return this.book(
       user,
       dto,
       BookingStatus.HELD,
-      new Date(Date.now() + HOLD_MINUTES * 60_000),
+      new Date(Date.now() + HOLD_MINUTES * MILLISECONDS_PER_MINUTE),
     );
+  }
+  async submitHold(user: User, id: string): Promise<Booking> {
+    const booking = await this.bookingRepository.findById(id);
+    if (!booking) throw new NotFoundException('Booking not found');
+    if (booking.userId !== user.id) {
+      throw new ForbiddenException('You cannot submit this booking');
+    }
+    if (booking.status !== BookingStatus.HELD) {
+      throw new BadRequestException(
+        `A ${booking.status} booking cannot be submitted`,
+      );
+    }
+    if (booking.expiresAt && booking.expiresAt <= new Date()) {
+      throw new BadRequestException(
+        'Hold has expired, please select the slot again',
+      );
+    }
+    const updated = await this.updateBooking(id, booking.courtId, {
+      status: BookingStatus.PENDING,
+      expiresAt: null,
+    });
+    if (!updated) throw new NotFoundException('Booking not found');
+    return updated;
   }
 
   private async book(
@@ -52,7 +84,7 @@ export class BookingService {
     dto: CreateBookingDto,
     status: BookingStatus,
     expiresAt: Date | null,
-  ) {
+  ): Promise<Booking> {
     if (!this.bookingPolicy.canCreate(user)) {
       throw new ForbiddenException('You cannot create a booking');
     }
@@ -79,7 +111,7 @@ export class BookingService {
     );
   }
 
-  private async getActiveCourt(courtId: string) {
+  private async getActiveCourt(courtId: string): Promise<Court> {
     const court = await this.courtRepository.findById(courtId);
     if (!court || court.status !== CourtStatus.ACTIVE) {
       throw new BadRequestException('Court does not exist or is not active');
@@ -93,7 +125,7 @@ export class BookingService {
     startAt: Date,
     endAt: Date,
     quantity: number,
-  ) {
+  ): Promise<{ unitPrice: string; totalPrice: string }> {
     const quote = await this.pricing.quoteFor(
       court.id,
       court.basePrice,
@@ -118,7 +150,16 @@ export class BookingService {
     }
   }
 
-  async availability(courtId: string, date: string) {
+  async availability(
+    courtId: string,
+    date: string,
+  ): Promise<{
+    courtId: string;
+    date: string;
+    openTime: string;
+    closeTime: string;
+    busy: Pick<Booking, 'startAt' | 'endAt' | 'status'>[];
+  }> {
     const court = await this.getActiveCourt(courtId);
     await this.bookingRepository.expireStaleHolds(courtId);
     const from = new Date(`${date}T00:00:00${APP_UTC_OFFSET}`);
@@ -133,29 +174,38 @@ export class BookingService {
     };
   }
 
-  reportByStatus(user: User) {
+  reportByStatus(user: User): ReturnType<BookingRepository['countByStatus']> {
     this.assertCanViewReports(user);
     return this.bookingRepository.countByStatus();
   }
 
-  reportByMonth(user: User, year: number) {
+  reportByMonth(
+    user: User,
+    year: number,
+  ): ReturnType<BookingRepository['countByMonth']> {
     this.assertCanViewReports(user);
     return this.bookingRepository.countByMonth(year, APP_TIME_ZONE);
   }
 
-  private assertCanViewReports(user: User) {
+  private assertCanViewReports(user: User): void {
     if (!this.bookingPolicy.canViewReports(user)) {
       throw new ForbiddenException('Only staff or admin can view reports');
     }
   }
 
-  findAll(user: User) {
-    if (user.role === Role.CUSTOMER)
-      return this.bookingRepository.findByUserId(user.id);
+  findAll(user: User): Promise<Booking[]> {
+    if (this.bookingPolicy.canViewReports(user)) {
+      return this.bookingRepository.findAll();
+    }
+    return this.bookingRepository.findByUserId(user.id);
+  }
+
+  findAllForManagement(user: User): Promise<Booking[]> {
+    this.assertCanViewReports(user);
     return this.bookingRepository.findAll();
   }
 
-  async findOne(user: User, id: string) {
+  async findOne(user: User, id: string): Promise<Booking> {
     const booking = await this.bookingRepository.findById(id);
     if (!booking) throw new NotFoundException('Booking not found');
     if (!this.bookingPolicy.canView(user, booking)) {
@@ -164,7 +214,11 @@ export class BookingService {
     return booking;
   }
 
-  async update(user: User, id: string, updateBookingDto: UpdateBookingDto) {
+  async update(
+    user: User,
+    id: string,
+    updateBookingDto: UpdateBookingDto,
+  ): Promise<Booking> {
     if (user.role !== Role.ADMIN) {
       throw new ForbiddenException('Only an admin can update a booking');
     }
@@ -174,7 +228,7 @@ export class BookingService {
       );
     }
     const current = await this.findOne(user, id);
-    const data = { ...updateBookingDto } as Record<string, unknown>;
+    const data: Partial<Booking> = {};
 
     const { startAt, endAt } = parseSlot(
       updateBookingDto.startAt ?? current.startAt.toISOString(),
@@ -182,10 +236,18 @@ export class BookingService {
     );
     data.startAt = startAt;
     data.endAt = endAt;
+    if (updateBookingDto.status !== undefined) {
+      assertBookingCanChangeStatus(current.status, updateBookingDto.status);
+      Object.assign(
+        data,
+        getStatusTransitionData(updateBookingDto.status, new Date()),
+      );
+    }
     const court =
       updateBookingDto.courtId && updateBookingDto.courtId !== current.courtId
         ? await this.getActiveCourt(updateBookingDto.courtId)
         : current.court;
+    if (court.id !== current.courtId) data.courtId = court.id;
     assertWithinVenueHours(startAt, endAt, court.venue);
     Object.assign(
       data,
@@ -196,23 +258,30 @@ export class BookingService {
         updateBookingDto.quantity ?? current.quantity,
       ),
     );
-    if (updateBookingDto.note !== undefined)
+    if (updateBookingDto.note !== undefined) {
       data.note = updateBookingDto.note?.trim() || null;
-    if (
-      updateBookingDto.status === BookingStatus.CONFIRMED &&
-      updateBookingDto.confirmedAt === undefined
-    ) {
-      data.confirmedAt = new Date();
-      data.cancelledAt = null;
+    }
+    if (updateBookingDto.confirmedAt !== undefined) {
+      data.confirmedAt = updateBookingDto.confirmedAt
+        ? new Date(updateBookingDto.confirmedAt)
+        : null;
+    }
+    if (updateBookingDto.cancelledAt !== undefined) {
+      data.cancelledAt = updateBookingDto.cancelledAt
+        ? new Date(updateBookingDto.cancelledAt)
+        : null;
+    }
+    if (updateBookingDto.rejectionReason !== undefined) {
+      data.rejectionReason = updateBookingDto.rejectionReason?.trim() || null;
     }
     const updated = await this.saveOrConflict(() =>
-      this.bookingRepository.update(id, data),
+      this.updateBooking(id, court.id, data),
     );
     if (!updated) throw new NotFoundException('Booking not found');
     return updated;
   }
 
-  async remove(user: User, id: string) {
+  async remove(user: User, id: string): Promise<{ message: string }> {
     const booking = await this.bookingRepository.findById(id);
     if (!booking) throw new NotFoundException('Booking not found');
     if (!this.bookingPolicy.canDelete(user)) {
@@ -222,7 +291,7 @@ export class BookingService {
     return { message: 'Booking deleted successfully' };
   }
 
-  async cancel(user: User, id: string) {
+  async cancel(user: User, id: string): Promise<Booking> {
     const booking = await this.bookingRepository.findById(id);
     if (!booking) throw new NotFoundException('Booking not found');
     if (!this.bookingPolicy.canCancel(user, booking)) {
@@ -244,12 +313,17 @@ export class BookingService {
     }
 
     const hoursUntilCheckIn =
-      (checkInAt.getTime() - now.getTime()) / 3_600_000;
+      (checkInAt.getTime() - now.getTime()) /
+      (MINUTES_PER_HOUR * MILLISECONDS_PER_MINUTE);
     const feeRate =
-      hoursUntilCheckIn >= 24 ? 0 : hoursUntilCheckIn >= 6 ? 0.3 : 1;
+      hoursUntilCheckIn >= CANCELLATION_FREE_HOURS
+        ? 0
+        : hoursUntilCheckIn >= CANCELLATION_PARTIAL_FEE_HOURS
+          ? PARTIAL_CANCELLATION_FEE_RATE
+          : 1;
     const cancellationFee = (Number(booking.totalPrice) * feeRate).toFixed(2);
 
-    const updated = await this.bookingRepository.update(id, {
+    const updated = await this.updateBooking(id, booking.courtId, {
       status: BookingStatus.CANCELLED,
       cancelledAt: now,
       cancellationFee,
@@ -258,42 +332,33 @@ export class BookingService {
     if (!updated) throw new NotFoundException('Booking not found');
     return updated;
   }
-  async changeStatus(user: User, id: string, status: BookingStatus) {
+  async changeStatus(
+    user: User,
+    id: string,
+    status: BookingStatus,
+  ): Promise<Booking> {
     if (!this.bookingPolicy.canChangeStatus(user)) {
       throw new ForbiddenException('You cannot change booking status');
     }
 
     const booking = await this.bookingRepository.findById(id);
     if (!booking) throw new NotFoundException('Booking not found');
-    if (
-      booking.status !== BookingStatus.PENDING &&
-      booking.status !== BookingStatus.HELD
-    ) {
-      throw new BadRequestException(
-        `A ${booking.status} booking cannot be changed`,
-      );
+    assertBookingCanChangeStatus(booking.status, status);
+    const data = getStatusTransitionData(status, new Date());
+
+    const updated = await this.updateBooking(id, booking.courtId, data);
+    if (!updated) throw new NotFoundException('Booking not found');
+    return updated;
+  }
+
+  private updateBooking(
+    id: string,
+    courtId: string,
+    data: Partial<Booking>,
+  ): Promise<Booking | null> {
+    if (this.bookingRepository.updateInCourtTransaction) {
+      return this.bookingRepository.updateInCourtTransaction(id, courtId, data);
     }
-
-    const data: Partial<Booking> = { status };
-
-    switch (status) {
-      case BookingStatus.CONFIRMED:
-        data.confirmedAt = new Date();
-        data.cancelledAt = null;
-        data.rejectedAt = null;
-        data.rejectionReason = null;
-        break;
-      case BookingStatus.REJECTED:
-        data.rejectedAt = new Date();
-        data.confirmedAt = null;
-        data.cancelledAt = null;
-        break;
-      default:
-        throw new BadRequestException(
-          'Only CONFIRMED or REJECTED status is allowed here',
-        );
-    }
-
     return this.bookingRepository.update(id, data);
   }
 }

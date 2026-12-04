@@ -97,8 +97,8 @@ export class RefreshTokenStore implements RefreshTokenStoreContract {
   async isRefreshTokenFamilyRevoked(familyId: string): Promise<boolean> {
     const revokedCount = await this.repository
       .createQueryBuilder('refreshToken')
-      .where('refreshToken."familyId" = :familyId', { familyId })
-      .andWhere('refreshToken."revokedAt" IS NOT NULL')
+      .where('refreshToken.familyId = :familyId', { familyId })
+      .andWhere('refreshToken.revokedAt IS NOT NULL')
       .getCount();
 
     return revokedCount > 0;

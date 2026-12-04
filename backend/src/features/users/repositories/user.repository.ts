@@ -29,6 +29,9 @@ export class UserRepository {
       .where('user.email = :email', { email })
       .getOne();
   }
+  async findByPhone(phone: string): Promise<User | null> {
+    return this.repository.findOneBy({ phone });
+  }
   async update(id: string, data: DeepPartial<User>): Promise<User | null> {
     await this.repository.update(id, data as QueryDeepPartialEntity<User>);
     return this.findById(id);

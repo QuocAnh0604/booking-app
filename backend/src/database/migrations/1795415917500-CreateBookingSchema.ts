@@ -24,7 +24,7 @@ export class CreateBookingSchema1795415917500 implements MigrationInterface {
 
     await queryRunner.query(`CREATE TABLE IF NOT EXISTS users (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(), "fullName" varchar(255) NOT NULL,
-      email varchar(255) UNIQUE NOT NULL, "passwordHash" text NOT NULL,
+      email varchar(255) UNIQUE NOT NULL, phone varchar(20) UNIQUE NOT NULL, "passwordHash" text NOT NULL,
       role "users_role_enum" NOT NULL DEFAULT 'CUSTOMER',
       "createdAt" timestamp NOT NULL DEFAULT now(), "updatedAt" timestamp NOT NULL DEFAULT now()
     )`);

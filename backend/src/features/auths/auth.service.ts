@@ -26,6 +26,7 @@ export class AuthService {
     const name = typeof dto?.fullName === 'string' ? dto.fullName.trim() : '';
     const email =
       typeof dto?.email === 'string' ? dto.email.trim().toLowerCase() : '';
+    const phone = typeof dto?.phone === 'string' ? dto.phone.trim() : '';
     const password = typeof dto?.password === 'string' ? dto.password : '';
 
     if (password.length < 8 || password.length > 128) {
@@ -38,7 +39,7 @@ export class AuthService {
     }
 
     const passwordHash = await this.passwordHasher.hash(password);
-    return this.usersService.create({ name, email }, passwordHash);
+    return this.usersService.create({ name, email, phone }, passwordHash);
   }
 
   async login(dto: LoginDto) {

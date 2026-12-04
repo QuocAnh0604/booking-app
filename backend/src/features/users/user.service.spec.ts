@@ -12,6 +12,7 @@ describe('UserService', () => {
     id: 'u1',
     fullName: 'Ann',
     email: 'ann@x.io',
+    phone: '0901000001',
     passwordHash: 'h',
     role: Role.CUSTOMER,
   } as User;
@@ -26,6 +27,7 @@ describe('UserService', () => {
       update: jest.fn(async (id, data) => ({ ...stored, ...data })),
       findById: jest.fn(async () => stored),
       findByEmail: jest.fn(async () => null),
+      findByPhone: jest.fn(async () => null),
       findAll: jest.fn(async () => [stored]),
       remove: jest.fn(async () => undefined),
     };
@@ -35,12 +37,13 @@ describe('UserService', () => {
 
   it('creates a customer and never returns the hash', async () => {
     const user = await service.create(
-      { name: ' Bob ', email: ' BOB@X.IO ' },
+      { name: ' Bob ', email: ' BOB@X.IO ', phone: ' 0902000001 ' },
       'hash',
     );
     expect(user).toMatchObject({
       fullName: 'Bob',
       email: 'bob@x.io',
+      phone: '0902000001',
       role: Role.CUSTOMER,
     });
     expect(user).not.toHaveProperty('passwordHash');
@@ -48,15 +51,15 @@ describe('UserService', () => {
 
   it('rejects bad email, taken email and a unique-index race', async () => {
     await expect(
-      service.create({ name: 'B', email: 'nope' }),
+      service.create({ name: 'B', email: 'nope', phone: '0902000002' }),
     ).rejects.toBeInstanceOf(BadRequestException);
     repo.findByEmail.mockResolvedValueOnce(stored);
     await expect(
-      service.create({ name: 'B', email: 'ann@x.io' }),
+      service.create({ name: 'B', email: 'ann@x.io', phone: '0902000003' }),
     ).rejects.toBeInstanceOf(ConflictException);
     repo.create.mockRejectedValueOnce({ code: '23505' });
     await expect(
-      service.create({ name: 'B', email: 'b@x.io' }),
+      service.create({ name: 'B', email: 'b@x.io', phone: '0902000004' }),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
@@ -79,9 +82,13 @@ describe('UserService', () => {
     );
   });
 
-  it('updates name and email, blocks taken email and empty updates', async () => {
+  it('updates name, email and phone, blocks duplicates and empty updates', async () => {
     await expect(
-      service.update(actor, 'u1', { fullName: ' Anna ', email: 'ANNA@x.io' }),
+      service.update(actor, 'u1', {
+        fullName: ' Anna ',
+        email: 'ANNA@x.io',
+        phone: '0901000002',
+      }),
     ).resolves.toMatchObject({ fullName: 'Anna', email: 'anna@x.io' });
     repo.findByEmail.mockResolvedValueOnce({ id: 'u2' });
     await expect(
@@ -93,6 +100,10 @@ describe('UserService', () => {
     await expect(
       service.update(actor, 'u1', { email: 'bad' }),
     ).rejects.toBeInstanceOf(BadRequestException);
+    repo.findByPhone.mockResolvedValueOnce({ id: 'u2' });
+    await expect(
+      service.update(actor, 'u1', { phone: '0901000002' }),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('removes a user, 409 if bookings still reference them', async () => {

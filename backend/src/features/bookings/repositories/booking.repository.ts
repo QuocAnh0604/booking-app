@@ -54,6 +54,27 @@ export class BookingRepository {
     return this.findById(id);
   }
 
+  async updateInCourtTransaction(
+    id: string,
+    courtId: string,
+    data: DeepPartial<Booking>,
+  ): Promise<Booking | null> {
+    return this.repository.manager.transaction(async (manager) => {
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        courtId,
+      ]);
+      await manager.update(
+        Booking,
+        id,
+        data as QueryDeepPartialEntity<Booking>,
+      );
+      return manager.findOne(Booking, {
+        where: { id },
+        relations: { user: true, court: { venue: true, category: true } },
+      });
+    });
+  }
+
   /** Live bookings on a court that overlap [from, to). */
   findBusy(
     courtId: string,

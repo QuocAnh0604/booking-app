@@ -1,9 +1,11 @@
 import 'dotenv/config';
+import { Logger } from '@nestjs/common';
 import dataSource from './data-source';
 import { Provider } from '../features/providers/entities/provider.entity';
 
 const uuid = (prefix: string, n: number) =>
   `${prefix}-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const logger = new Logger('SeedProviders');
 
 const seedProviders = [
   {
@@ -38,7 +40,7 @@ async function main(): Promise<void> {
     const repository = dataSource.getRepository(Provider);
     for (const input of seedProviders) {
       await repository.save(repository.create(input));
-      console.log(`Created or updated provider: ${input.name}`);
+      logger.log(`Created or updated provider: ${input.name}`);
     }
   } finally {
     await dataSource.destroy();
@@ -46,6 +48,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  console.error('Failed to seed providers:', error);
+  logger.error('Failed to seed providers', error);
   process.exitCode = 1;
 });

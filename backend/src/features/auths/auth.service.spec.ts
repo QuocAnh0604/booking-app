@@ -33,12 +33,13 @@ describe('AuthService', () => {
   it('registers with a hashed password and normalized email', async () => {
     await service.register({
       fullName: ' Ann ',
+      phone: '0901000001',
       email: ' ANN@X.IO ',
       password: 'secret123',
       confirmPassword: 'secret123',
     });
     expect(users.create).toHaveBeenCalledWith(
-      { name: 'Ann', email: 'ann@x.io' },
+      { name: 'Ann', email: 'ann@x.io', phone: '0901000001' },
       'hashed',
     );
   });
@@ -47,6 +48,7 @@ describe('AuthService', () => {
     await expect(
       service.register({
         fullName: 'A',
+        phone: '0901000002',
         email: 'a@x.io',
         password: 'short',
         confirmPassword: 'short',
@@ -56,6 +58,7 @@ describe('AuthService', () => {
     await expect(
       service.register({
         fullName: 'A',
+        phone: '0901000003',
         email: 'ann@x.io',
         password: 'secret123',
         confirmPassword: 'secret123',
