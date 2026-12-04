@@ -55,7 +55,11 @@ export class CourtController {
   activate(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.courtService.activate(id);
   }
-
+  @Patch(':id/deactivate')
+  @Can(CourtPolicy, 'update')
+  deactivate(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.courtService.deactivate(id);
+  }
   @Patch(':id/maintenance')
   @Can(CourtPolicy, 'update')
   maintenance(@Param('id', new ParseUUIDPipe()) id: string) {

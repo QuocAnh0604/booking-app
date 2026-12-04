@@ -1,0 +1,47 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: booking-app
+    environment:
+      POSTGRES_USER: booking-app
+      POSTGRES_PASSWORD: booking-app@123
+      POSTGRES_DB: booking-db
+    ports:
+      - "5435:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U booking-app -d booking-db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    environment:
+      PORT: 3000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USERNAME: booking-app
+      DB_PASSWORD: booking-app@123
+      DB_NAME: booking-db
+      JWT_ACCESS_TOKEN: ${JWT_ACCESS_TOKEN:-dev-access-secret-change-me-at-least-32-bytes}
+      JWT_REFRESH_TOKEN: ${JWT_REFRESH_TOKEN:-dev-refresh-secret-change-me-at-least-32-bytes}
+      JWT_ACCESS_TTL: 15m
+      JWT_REFRESH_TTL: 7d
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8081:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:

@@ -105,6 +105,12 @@ export class CourtService {
       status: CourtStatus.ACTIVE,
     }))!;
   }
+  async deactivate(id: string): Promise<Court> {
+    await this.getAny(id);
+    return (await this.courtRepository.update(id, {
+      status: CourtStatus.INACTIVE,
+    }))!;
+  }
   async maintenance(id: string): Promise<Court> {
     await this.getAny(id);
     return (await this.courtRepository.update(id, {
