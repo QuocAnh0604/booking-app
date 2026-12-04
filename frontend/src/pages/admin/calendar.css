@@ -1,0 +1,16 @@
+.calendar-venue-picker {
+  display: grid;
+  gap: 8px;
+  margin: 18px 0 22px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.calendar-venue-picker select {
+  width: max-content;
+  max-width: 100%;
+}
+
+.calendar-grid-title {
+  margin: 0 0 10px;
+}

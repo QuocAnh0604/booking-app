@@ -1,18 +1,39 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { courtsApi } from '../../api/courts.api';
 import { OpeningHoursForm, PriceForm, BlockSlotForm } from '../../components/admin';
 import { DatePicker, SlotGrid } from '../../components/booking';
 import { useToast } from '../../components/ui';
-
 export default function SchedulePage() {
   const { id } = useParams(); // id của court
+  const [courtName, setCourtName] = useState('');
   const toast = useToast();
-  const [date, setDate] = useState('2026-12-01');
+
+  useEffect(() => {
+    let isCurrent = true;
+    if (!id) return undefined;
+
+    courtsApi.get(id)
+      .then((court) => {
+        if (isCurrent) setCourtName(court.name);
+      })
+      .catch(() => {
+        if (isCurrent) setCourtName('');
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [id]);
+  const [date, setDate] = useState(() => {
+    const today = new Date();
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  });
   const [blocked, setBlocked] = useState([12, 13]);
   const ok = (msg) => () => toast(msg);
   return (
     <>
-      <h2>Lịch và giá · Sân #{id}</h2>
+      <h2>Lịch và giá · Sân {courtName}</h2>
       <div className="grid" style={{ margin: '16px 0' }}>
         <OpeningHoursForm onSubmit={ok('Đã lưu giờ mở cửa.')} />
         <PriceForm onSubmit={ok('Đã lưu bảng giá.')} />

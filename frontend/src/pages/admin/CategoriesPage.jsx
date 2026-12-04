@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Button, ConfirmDialog, useToast } from '../../components/ui';
 import { CategoryTable, CategoryForm } from '../../components/admin';
-import { useMockData } from '../../context/MockDataContext';
+import { useAdmin } from '../../context/AdminContext';
 
 export default function CategoriesPage() {
   const toast = useToast();
-  const { categories: rows, upsertCategory, removeCategory } = useMockData();
+const { categories: rows, upsertCategory, removeCategory } = useAdmin();
   const [editing, setEditing] = useState(null); // null | {} (thêm mới) | row (sửa)
   const [removing, setRemoving] = useState(null);
   const save = (data) => {

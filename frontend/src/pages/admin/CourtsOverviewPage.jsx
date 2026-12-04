@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
-import { useMockData } from '../../context/MockDataContext';
+import { useCatalog } from '../../context/CatalogContext';
 import { EmptyState, Table } from '../../components/ui';
 
 export default function CourtsOverviewPage() {
-  const { courts, venues } = useMockData();
+const { courts, venues } = useCatalog();
   const rows = courts.map((court) => ({ ...court, venue: venues.find((venue) => venue.id === court.venueId) }));
   return (
     <>

@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { UserTable, RoleScopeForm } from '../../components/admin';
 import { useToast } from '../../components/ui';
-import { useMockData } from '../../context/MockDataContext';
+import { useAdmin } from '../../context/AdminContext';
 
 export default function UsersPage() {
   const toast = useToast();
-  const { users: rows, updateUser } = useMockData();
+const { users: rows, updateUser } = useAdmin();
   const [editing, setEditing] = useState(null);
   return (
     <>
