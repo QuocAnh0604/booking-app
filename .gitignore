@@ -13,6 +13,9 @@ build/
 .next/
 out/
 
+# Uploaded files (venue images)
+backend/uploads/
+
 # Logs
 *.log
 npm-debug.log*

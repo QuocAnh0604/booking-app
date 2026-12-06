@@ -1,6 +1,6 @@
 # Booking Sport App
 
-Ứng dụng đặt sân thể thao gồm frontend React và backend NestJS. Người dùng có thể xem cơ sở, sân, lịch bận, giá và đặt sân; nhân viên/quản trị viên có thể quản lý booking, cơ sở, sân và pricing rule.
+Ứng dụng đặt sân thể thao gồm frontend React và backend NestJS. Người dùng có thể xem cơ sở, sân, lịch bận, giá và đặt sân; nhân viên/quản trị viên có thể quản lý booking, cơ sở, sân, giá và giờ cao điểm.
 
 ## Tính năng
 
@@ -9,9 +9,14 @@
 - Danh sách cơ sở/sân có tìm kiếm, lọc và phân trang.
 - Giữ chỗ tạm thời trong 10 phút, đặt sân, xác nhận, từ chối và hủy booking.
 - Chống trùng lịch bằng PostgreSQL exclusion constraint và advisory lock.
-- Tính giá theo giá cơ bản và pricing rule theo thời gian/ngày.
-- Xem lịch bận, báo cáo booking theo trạng thái và theo tháng.
-- Giao diện quản trị cho provider, venue, category, court, booking và pricing rule.
+- Tính giá theo giá thường và khung giờ cao điểm riêng của từng sân.
+- Xem lịch bận. Trang báo cáo theo năm / tháng: số đơn theo trạng thái, booking theo tháng, doanh thu và doanh thu theo ngày.
+- Giao diện quản trị cho provider, venue, category, court (giá, giờ cao điểm, giờ mở cửa), booking và user.
+- Upload ảnh cho venue (JPEG / PNG / WebP, tối đa 2 MB), hiển thị ở trang danh sách và chi tiết sân.
+- Lịch các sân cho staff (6:00–23:00), mỗi ô tô màu theo trạng thái giống trang quản lý booking.
+- Danh sách trong trang quản trị phân trang 10 dòng mỗi trang.
+- Ẩn / hiện provider, venue, court. Ẩn provider hoặc venue thì các sân trực thuộc cũng ẩn với khách.
+- Chính sách huỷ: chủ booking tự huỷ thì tính phí 0 / 30 / 100%; staff, admin huỷ booking của người khác thì miễn phí.
 - Swagger API, unit test và e2e smoke test cho backend.
 
 ## Công nghệ
@@ -47,7 +52,6 @@ BookingApp/
 │   │       ├── bookings/
 │   │       ├── categories/
 │   │       ├── courts/
-│   │       ├── pricing-rules/
 │   │       ├── providers/
 │   │       ├── users/
 │   │       └── venues/
@@ -76,7 +80,7 @@ docker compose up -d --build
 | Swagger | http://localhost:3000/api/docs |
 | PostgreSQL từ máy host | `localhost:5435` |
 
-Container backend sẽ chạy migration trước khi khởi động ứng dụng. Database được lưu trong volume `postgres_data`.
+Container backend sẽ chạy migration trước khi khởi động ứng dụng. Database được lưu trong volume `postgres_data`. Ảnh venue upload lên được lưu ở `backend/uploads` trên máy (bind mount), thư mục này không được commit.
 
 Đổi JWT secret khi chạy Docker:
 
@@ -218,8 +222,12 @@ PATCH  /api/bookings/:id/submit-hold
 PATCH  /api/bookings/:id/confirm
 PATCH  /api/bookings/:id/reject
 PATCH  /api/bookings/:id/cancel
-GET    /api/bookings/reports/status
-GET    /api/bookings/reports/monthly?year=2026
+GET    /api/bookings/reports/summary?year=2026&month=11
+PATCH  /api/providers/:id/activate | /deactivate
+PATCH  /api/venues/:id/activate   | /deactivate
+PATCH  /api/courts/:id/activate   | /deactivate
+POST   /api/uploads/images          (multipart, field "file")
+GET    /uploads/<file>              (ảnh tĩnh, ngoài /api)
 ```
 
 Các endpoint cần xác thực dùng:
@@ -241,7 +249,7 @@ npm run migration:run
 npm run migration:revert
 ```
 
-Các bảng chính gồm users, providers, categories, venues, courts, bookings, refresh tokens và pricing rules. Xem chi tiết tại [DB.md](./DB.md).
+Các bảng chính gồm users, providers, categories, venues, courts, bookings và refresh tokens. Xem chi tiết tại [DB.md](./DB.md).
 
 ## Build và kiểm thử
 

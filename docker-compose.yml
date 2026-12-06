@@ -32,6 +32,9 @@ services:
       JWT_REFRESH_TTL: 7d
     ports:
       - "3000:3000"
+    volumes:
+      # Uploaded venue images stay on this machine, in backend/uploads.
+      - ./backend/uploads:/app/uploads
     depends_on:
       postgres:
         condition: service_healthy

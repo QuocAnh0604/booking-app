@@ -26,15 +26,13 @@ Provider 1 ──── N Venue 1 ──── N Court N ──── 1 Category
                               └──── N Booking N ──── 1 User
 
 User 1 ──── N RefreshToken
-Court 1 ──── N CourtPricingRule
 ```
 
 - `Provider`: đơn vị vận hành hoặc chuỗi sân.
 - `Venue`: cơ sở cụ thể, có địa chỉ và giờ mở cửa.
-- `Court`: sân có thể được đặt.
+- `Court`: sân có thể được đặt, có giá thường và khung giờ cao điểm riêng.
 - `Category`: loại thể thao của sân.
 - `Booking`: một lần đặt một court trong khoảng `[startAt, endAt)`.
-- `CourtPricingRule`: rule cộng/trừ phần trăm giá theo ngày, giờ hoặc khoảng ngày.
 - `RefreshToken`: token refresh đã băm, dùng cho rotation/revocation.
 
 ## 3. Bảng dữ liệu
@@ -63,8 +61,11 @@ Quan hệ: `users` có nhiều `bookings` và `refresh_tokens`. Xóa user bị g
 | `phoneNumber` | `varchar(30)` | NULL | Số điện thoại |
 | `description` | TEXT | NULL | Mô tả |
 | `imageUrl` | `varchar(500)` | NULL | Ảnh đại diện |
+| `status` | ENUM | NOT NULL, mặc định `ACTIVE` | `ACTIVE`, `INACTIVE` (ẩn) |
 | `createdAt` | TIMESTAMP | NOT NULL | Thời điểm tạo |
 | `updatedAt` | TIMESTAMP | NOT NULL | Thời điểm cập nhật |
+
+Provider `INACTIVE` ẩn toàn bộ venue và court của nó với khách (xem mục "Ẩn / hiện" bên dưới).
 
 ### `venues`
 
@@ -78,12 +79,12 @@ Quan hệ: `users` có nhiều `bookings` và `refresh_tokens`. Xóa user bị g
 | `closeTime` | TIME | NOT NULL, mặc định `22:00` | Giờ đóng cửa |
 | `phoneNumber` | `varchar(30)` | NULL | Hotline cơ sở |
 | `description` | TEXT | NULL | Mô tả |
-| `imageUrl` | `varchar(500)` | NULL | Ảnh cơ sở |
+| `imageUrl` | `varchar(500)` | NULL | Ảnh cơ sở: đường dẫn do `POST /api/uploads/images` trả về (vd `/uploads/<uuid>.png`) hoặc một URL tuyệt đối |
 | `status` | ENUM | NOT NULL | `ACTIVE`, `INACTIVE` |
 | `createdAt` | TIMESTAMP | NOT NULL | Thời điểm tạo |
 | `updatedAt` | TIMESTAMP | NOT NULL | Thời điểm cập nhật |
 
-Unique: `(providerId, name)`. Xóa venue là chuyển sang `INACTIVE`, không xóa cứng.
+Unique: `(providerId, name)`. `INACTIVE` là ẩn venue. Xóa là xóa cứng, bị chặn (`409`) khi venue còn court.
 
 ### `categories`
 
@@ -107,11 +108,18 @@ Unique: `(providerId, name)`. Xóa venue là chuyển sang `INACTIVE`, không x�
 | `description` | TEXT | NULL | Mô tả |
 | `basePrice` | INTEGER | NOT NULL, mặc định `0` | Giá cơ bản/giờ, VND |
 | `capacity` | INTEGER | NOT NULL, mặc định `1` | Sức chứa |
+| `peakPrice` | INTEGER | NULL, `>= 0` | Giá/giờ trong khung cao điểm, VND |
+| `peakStart` | TIME | NULL | Giờ bắt đầu cao điểm (giờ Việt Nam) |
+| `peakEnd` | TIME | NULL | Giờ kết thúc cao điểm |
 | `status` | ENUM | NOT NULL | `ACTIVE`, `INACTIVE`, `MAINTENANCE` |
 | `createdAt` | TIMESTAMP | NOT NULL | Thời điểm tạo |
 | `updatedAt` | TIMESTAMP | NOT NULL | Thời điểm cập nhật |
 
-Unique: `(venueId, name)`. Court `INACTIVE` hoặc `MAINTENANCE` không thể tạo booking mới.
+Unique: `(venueId, name)`. Court `INACTIVE` hoặc `MAINTENANCE` không thể tạo booking mới. Xóa là xóa cứng, bị chặn (`409`) khi court đã có booking.
+
+**Ẩn / hiện.** Khách chỉ thấy và đặt được một court khi court, venue chứa nó và provider của venue đều `ACTIVE`. Ẩn provider hoặc venue không đổi `status` của các court con, nên hiện lại thì mọi thứ trở về như cũ. Booking đã có của mục bị ẩn được giữ nguyên.
+
+Constraint: `peakStart` và `peakEnd` phải cùng có hoặc cùng không có, và `peakStart < peakEnd` (không vắt qua nửa đêm). Thiếu `peakPrice` hoặc khung giờ thì mọi giờ tính `basePrice`.
 
 ### `bookings`
 
@@ -130,6 +138,7 @@ Unique: `(venueId, name)`. Court `INACTIVE` hoặc `MAINTENANCE` không thể t�
 | `note` | TEXT | NULL | Ghi chú |
 | `cancellationFee` | DECIMAL(12,2) | NULL | Phí hủy |
 | `cancelledAt` | TIMESTAMPTZ | NULL | Thời điểm hủy |
+| `cancellationReason` | TEXT | NULL | Lý do hủy (staff/admin nhập) |
 | `confirmedAt` | TIMESTAMPTZ | NULL | Thời điểm xác nhận |
 | `rejectedAt` | TIMESTAMPTZ | NULL | Thời điểm từ chối |
 | `rejectionReason` | TEXT | NULL | Lý do từ chối |
@@ -149,25 +158,6 @@ Constraint `ex_bookings_court_time` dùng PostgreSQL GiST exclusion để không
 
 Luồng tạo booking dùng advisory transaction lock theo `courtId`, chuyển hold quá hạn sang `EXPIRED` trước khi insert rồi mới lưu booking.
 
-### `court_pricing_rules`
-
-| Cột | Kiểu | Ràng buộc | Mô tả |
-|---|---|---|---|
-| `id` | UUID | PK | ID rule |
-| `courtId` | UUID | FK `courts.id` CASCADE | Court áp dụng |
-| `name` | `varchar(100)` | NOT NULL | Tên rule |
-| `surchargePercent` | INTEGER | `-100..1000` | Phần trăm cộng/trừ |
-| `daysOfWeek` | SMALLINT[] | NULL | `0` Chủ nhật đến `6` Thứ bảy |
-| `startTime` | TIME | NULL | Giờ bắt đầu rule |
-| `endTime` | TIME | NULL | Giờ kết thúc rule |
-| `validFrom` | DATE | NULL | Ngày bắt đầu hiệu lực |
-| `validTo` | DATE | NULL | Ngày kết thúc hiệu lực |
-| `isActive` | BOOLEAN | NOT NULL, mặc định `true` | Rule đang dùng |
-| `createdAt` | TIMESTAMPTZ | NOT NULL | Thời điểm tạo |
-| `updatedAt` | TIMESTAMPTZ | NOT NULL | Thời điểm cập nhật |
-
-Constraint: `startTime` và `endTime` phải cùng có hoặc cùng không có; hai giờ không được bằng nhau; `validFrom` không được sau `validTo`.
-
 ### `refresh_tokens`
 
 | Cột | Kiểu | Ràng buộc | Mô tả |
@@ -183,7 +173,7 @@ Constraint: `startTime` và `endTime` phải cùng có hoặc cùng không có; 
 | `claims` | JSONB | NULL | Claims bổ sung |
 | `createdAt` | TIMESTAMPTZ | NOT NULL | Thời điểm tạo |
 
-File migration cuối `1795415917505-DropStaffScopes.ts` đã xóa bảng `staff_scopes`; bảng này không còn là schema hiện tại.
+Migration `1795415917505-DropStaffScopes.ts` đã xóa bảng `staff_scopes`; bảng này không còn là schema hiện tại.
 
 ## 4. Migration
 
@@ -198,16 +188,22 @@ Thứ tự migration hiện tại:
 
 1. Tạo schema users/providers/categories/venues/courts/bookings.
 2. Tạo exclusion constraint chống booking trùng thời gian.
-3. Tạo `court_pricing_rules`.
+3. Tạo `court_pricing_rules` (đã xóa ở bước 10).
 4. Thêm giờ mở/đóng cửa cho venue.
-5. Xóa `staff_scopes`.
+5. Tạo `refresh_tokens`.
+6. Xóa `staff_scopes`.
+7. Thêm `phone` cho users.
+8. Thêm `cancellationReason` cho bookings.
+9. Thêm `peakPrice`, `peakStart`, `peakEnd` cho courts.
+10. Xóa `court_pricing_rules`: giá chỉ còn giá thường + khung cao điểm của sân.
+11. Thêm `status` cho providers.
 
 ## 5. Quy ước API chung
 
 - Request body dư field bị từ chối do `ValidationPipe` dùng `whitelist` và `forbidNonWhitelisted`.
 - UUID path parameter được kiểm tra bằng `ParseUUIDPipe`.
 - Response lỗi theo exception của NestJS, thường có `statusCode`, `message`, `error`.
-- Giá tiền trong response booking/pricing thường là chuỗi decimal với hai chữ số thập phân.
+- Giá tiền trong response booking thường là chuỗi decimal với hai chữ số thập phân.
 - List venues/courts trả pagination; các list provider/category/user/booking hiện trả mảng.
 
 Pagination response:
@@ -323,6 +319,10 @@ Quyền: authenticated. Output `200`: một provider; `404` nếu không tồn t
 
 Quyền: `STAFF`, `ADMIN`. Input là một phần của payload tạo provider. Output `200`: provider sau cập nhật.
 
+### `PATCH /api/providers/:id/activate` · `PATCH /api/providers/:id/deactivate`
+
+Quyền: `STAFF`, `ADMIN`. Hiện / ẩn provider. Ẩn provider thì venue và court của nó cũng ẩn với khách. Output `200`: provider với `status` mới.
+
 ### `DELETE /api/providers/:id`
 
 Quyền: `STAFF`, `ADMIN`. Xóa thất bại với `409` nếu provider còn venue. Output `200`: provider vừa xóa.
@@ -382,7 +382,7 @@ Input:
   "closeTime": "22:00",
   "phoneNumber": "028 2222 3333",
   "description": "Cơ sở trong nhà",
-  "imageUrl": "https://example.com/venue.jpg"
+  "imageUrl": "/uploads/178e16c8-0f71-4f61-b790-36e067e5aa04.png"
 }
 ```
 
@@ -390,10 +390,10 @@ Output `201`: venue vừa tạo.
 
 ### `GET /api/venues`
 
-Quyền: `STAFF`, `ADMIN` theo policy hiện tại. Query:
+Quyền: authenticated. Query:
 
 ```text
-?page=1&limit=20&providerId=<uuid>&search=smash
+?page=1&limit=20&providerId=<uuid>&search=smash&includeInactive=true
 ```
 
 Output `200`:
@@ -417,11 +417,11 @@ Output `200`:
 }
 ```
 
-List chỉ trả venue `ACTIVE`.
+Mặc định list chỉ trả venue `ACTIVE` có provider `ACTIVE`. `includeInactive=true` trả cả venue bị ẩn, chỉ có tác dụng với `STAFF`, `ADMIN`. Mỗi item kèm `provider` (có `status`).
 
 ### `GET /api/venues/:id`
 
-Quyền: `STAFF`, `ADMIN` theo policy hiện tại. Output `200`: venue kèm `provider` và `courts`; venue inactive trả `404`.
+Quyền: authenticated. Output `200`: venue kèm `provider` và `courts`. Với khách, venue hoặc provider bị ẩn trả `404`. `STAFF`, `ADMIN` xem được cả venue bị ẩn.
 
 ### `PATCH /api/venues/:id`
 
@@ -431,9 +431,13 @@ Quyền: `STAFF`, `ADMIN`. Input là một phần của payload tạo venue. Out
 
 Quyền: `STAFF`, `ADMIN`. Output `200`: venue với `status: ACTIVE`.
 
+### `PATCH /api/venues/:id/deactivate`
+
+Quyền: `STAFF`, `ADMIN`. Ẩn venue (`status: INACTIVE`), các court của nó cũng ẩn với khách. Output `200`: venue sau cập nhật.
+
 ### `DELETE /api/venues/:id`
 
-Quyền: `STAFF`, `ADMIN`. Đây là soft delete, chuyển `status` thành `INACTIVE`. Output `200`: venue sau cập nhật.
+Quyền: `STAFF`, `ADMIN`. Xóa cứng. Trả `409` nếu venue còn court, khi đó dùng `deactivate`. Output `200`: venue vừa xóa.
 
 ## 10. API courts
 
@@ -458,17 +462,17 @@ Output `201`: court vừa tạo.
 
 ### `GET /api/courts`
 
-Quyền: `STAFF`, `ADMIN` theo policy hiện tại. Query:
+Quyền: authenticated. Query:
 
 ```text
-?page=1&limit=20&venueId=<uuid>&categoryId=<uuid>&status=ACTIVE&search=badminton
+?page=1&limit=20&venueId=<uuid>&categoryId=<uuid>&status=ACTIVE&search=badminton&includeInactive=true
 ```
 
-Output `200`: pagination response, item có thể kèm `venue` và `category`. Nếu không truyền `status`, list chỉ lấy court `ACTIVE`.
+Output `200`: pagination response, item kèm `venue` và `category`. Mặc định chỉ trả court mà khách thấy được (court, venue, provider đều `ACTIVE`). `status` và `includeInactive=true` chỉ có tác dụng với `STAFF`, `ADMIN`; với khách hai tham số này bị bỏ qua.
 
 ### `GET /api/courts/:id`
 
-Quyền: `STAFF`, `ADMIN` theo policy hiện tại. Output `200`: court kèm venue/provider và category. Court không active trả `404`.
+Quyền: authenticated. Output `200`: court kèm venue/provider và category. Với khách, court bị ẩn (hoặc venue / provider bị ẩn) trả `404`. `STAFF`, `ADMIN` xem được cả court bị ẩn.
 
 ### `PATCH /api/courts/:id`
 
@@ -478,13 +482,17 @@ Quyền: `STAFF`, `ADMIN`. Input là một phần của payload tạo court. Out
 
 Quyền: `STAFF`, `ADMIN`. Output `200`: court với `status: ACTIVE`.
 
+### `PATCH /api/courts/:id/deactivate`
+
+Quyền: `STAFF`, `ADMIN`. Ẩn court (`status: INACTIVE`). Output `200`: court sau cập nhật.
+
 ### `PATCH /api/courts/:id/maintenance`
 
 Quyền: `STAFF`, `ADMIN`. Output `200`: court với `status: MAINTENANCE`.
 
 ### `DELETE /api/courts/:id`
 
-Quyền: `STAFF`, `ADMIN`. Soft delete, chuyển `status` thành `INACTIVE`. Output `200`: court sau cập nhật.
+Quyền: `STAFF`, `ADMIN`. Xóa cứng. Trả `409` nếu court đã có booking, khi đó dùng `deactivate`. Output `200`: court vừa xóa.
 
 ### `GET /api/courts/:id/availability?date=YYYY-MM-DD`
 
@@ -510,56 +518,25 @@ Output `200`:
 
 `date` phải có format `YYYY-MM-DD`. Endpoint tự expire các hold quá hạn của court trước khi truy vấn.
 
-## 11. API pricing rules
+## 11. API giá
 
 ### `GET /api/courts/:id/price?startAt=...&endAt=...`
 
-Quyền: authenticated.
+Quyền: authenticated. Xem trước giá của một khung giờ, đúng con số booking sẽ lưu. Phút nằm trong khung cao điểm `[peakStart, peakEnd)` của sân (giờ Việt Nam, mọi ngày) tính theo `peakPrice`, phần còn lại theo `basePrice`.
 
 Output `200`:
 
 ```json
 {
   "courtId": "<court-uuid>",
-  "basePrice": 100000,
+  "basePrice": 220000,
+  "peakPrice": 300000,
   "hours": 2,
-  "unitPrice": 150000,
-  "totalPrice": 300000,
-  "appliedRules": ["Weekend", "Evening"]
+  "peakHours": 1,
+  "unitPrice": 260000,
+  "totalPrice": 520000
 }
 ```
-
-### `GET /api/courts/:id/pricing-rules`
-
-Quyền: `STAFF`, `ADMIN`. Output `200`: `CourtPricingRule[]`.
-
-### `POST /api/courts/:id/pricing-rules`
-
-Quyền: `STAFF`, `ADMIN`.
-
-Input:
-
-```json
-{
-  "name": "Evening",
-  "surchargePercent": 30,
-  "daysOfWeek": [1, 2, 3, 4, 5],
-  "startTime": "18:00",
-  "endTime": "22:00",
-  "validFrom": "2026-01-01",
-  "validTo": "2026-12-31"
-}
-```
-
-`daysOfWeek`: `0` là Chủ nhật, `6` là Thứ bảy. `surchargePercent` âm là giảm giá. Output `201`: pricing rule vừa tạo.
-
-### `PATCH /api/pricing-rules/:id`
-
-Quyền: `STAFF`, `ADMIN`. Input là một phần của payload tạo rule, có thể thêm `isActive`. Output `200`: rule sau cập nhật.
-
-### `DELETE /api/pricing-rules/:id`
-
-Quyền: `STAFF`, `ADMIN`. Soft delete, đặt `isActive: false`. Output `200`: rule đã cập nhật.
 
 ## 12. API bookings
 
@@ -613,11 +590,11 @@ Quyền: `STAFF`, `ADMIN`. Không có body. Chỉ cho phép booking `HELD` hoặ
 
 ### `PATCH /api/bookings/:id/reject`
 
-Quyền: `STAFF`, `ADMIN`. Không có body. Output `200` với `status: REJECTED`, `rejectedAt` được set.
+Quyền: `STAFF`, `ADMIN`. Body tùy chọn `{ "reason": "Sân bảo trì" }`, lưu vào `rejectionReason`. Output `200` với `status: REJECTED`, `rejectedAt` được set.
 
 ### `PATCH /api/bookings/:id/cancel`
 
-Quyền: chủ booking, `STAFF` hoặc `ADMIN` theo policy. Không có body. Output `200` với:
+Quyền: chủ booking, `STAFF` hoặc `ADMIN` theo policy. Body tùy chọn `{ "reason": "Mất điện" }`, lưu vào `cancellationReason`. Output `200` với:
 
 ```json
 {
@@ -657,7 +634,32 @@ Quyền: `ADMIN`. Output `200`:
 { "message": "Booking deleted successfully" }
 ```
 
+### `GET /api/bookings/reports/summary?year=2026&month=11`
+
+Quyền: `STAFF`, `ADMIN`. Dữ liệu cho trang Báo cáo. `year` từ 2000 đến 2100, bỏ trống dùng năm hiện tại. `month` từ 1 đến 12, bỏ trống là cả năm.
+
+Mọi số liệu nhóm theo `startAt` (ngày sử dụng sân) theo giờ `Asia/Ho_Chi_Minh` và được tính bằng aggregate trong PostgreSQL. Doanh thu là tổng `totalPrice` của booking `CONFIRMED`, không cộng phí huỷ.
+
+Output `200` (xem cả năm):
+
+```json
+{
+  "year": 2026,
+  "month": null,
+  "statusCounts": { "HELD": 0, "PENDING": 5, "CONFIRMED": 3, "REJECTED": 3, "CANCELLED": 11, "EXPIRED": 2 },
+  "total": 24,
+  "monthly": [{ "month": 1, "count": 0 }, "… đủ 12 tháng"],
+  "revenue": 886333.33,
+  "dailyRevenue": null,
+  "years": [2026]
+}
+```
+
+Khi có `month`: `monthly` là `null` và `dailyRevenue` có một phần tử cho mỗi ngày trong tháng, dạng `{ "day": 3, "revenue": 520000 }`. `years` là các năm có booking, mới nhất trước, luôn có năm hiện tại.
+
 ### `GET /api/bookings/reports/status`
+
+Endpoint cũ, frontend không còn dùng.
 
 Quyền: `STAFF`, `ADMIN`. Output `200`:
 
@@ -670,7 +672,7 @@ Quyền: `STAFF`, `ADMIN`. Output `200`:
 
 ### `GET /api/bookings/reports/monthly?year=2026`
 
-Quyền: `STAFF`, `ADMIN`. `year` là số nguyên từ 2000 đến 2100; nếu bỏ trống dùng năm hiện tại.
+Endpoint cũ, frontend không còn dùng. Quyền: `STAFF`, `ADMIN`. `year` là số nguyên từ 2000 đến 2100; nếu bỏ trống dùng năm hiện tại.
 
 Output `200`:
 
@@ -700,17 +702,41 @@ Input:
 ```json
 {
   "fullName": "Nguyễn An Updated",
-  "email": "an.updated@example.com"
+  "email": "an.updated@example.com",
+  "phone": "0912000001",
+  "role": "STAFF"
 }
 ```
 
-Output `200`: public user sau cập nhật.
+Mọi field đều tùy chọn. Chỉ `ADMIN` được đổi `role`, user khác gửi `role` nhận `403`. Output `200`: public user sau cập nhật.
 
 ### `DELETE /api/user/:id`
 
 Quyền: theo `UserPolicy.remove`. Output `200`: public user trước khi xóa. Có thể trả `409` nếu user còn booking.
 
-## 14. Trạng thái HTTP lỗi thường gặp
+## 14. API uploads
+
+### `POST /api/uploads/images`
+
+Quyền: `STAFF`, `ADMIN` (theo `VenuePolicy.update`). Dùng cho ảnh venue.
+
+Input: `multipart/form-data`, field `file`. Chỉ nhận JPEG, PNG hoặc WebP, tối đa 2 MB. Loại ảnh được xác định bằng các byte đầu của file, không tin đuôi file hay MIME type trình duyệt gửi lên.
+
+Output `201`:
+
+```json
+{ "url": "/uploads/178e16c8-0f71-4f61-b790-36e067e5aa04.png" }
+```
+
+Gán `url` này vào `imageUrl` của venue (`POST` / `PATCH /api/venues`). Lỗi: `400` khi thiếu file hoặc không phải ảnh hợp lệ, `413` khi lớn hơn 2 MB, `403` với khách.
+
+### `GET /uploads/<file>`
+
+Không có prefix `/api`, không cần đăng nhập. Server trả file ảnh tĩnh, kèm header `X-Content-Type-Options: nosniff`.
+
+File lưu trên đĩa ở thư mục `uploads/` của backend. Khi chạy bằng Docker, thư mục này được bind-mount ra `backend/uploads` trên máy, nên không mất khi build lại container. Đổi hoặc xoá ảnh không xoá file cũ.
+
+## 15. Trạng thái HTTP lỗi thường gặp
 
 | Status | Ý nghĩa |
 |---|---|
