@@ -23,18 +23,18 @@
 
 | Phần | Công nghệ |
 |---|---|
-| Frontend | React 19, Vite 8, React Router 7, Axios |
+| Frontend | React 19, Vite 8, React Router 7, Axios, TypeScript |
 | Backend | NestJS 12, TypeScript, TypeORM |
 | Database | PostgreSQL 16 |
 | Runtime | Node.js 24 |
-| Hạ tầng | Docker Compose, Nginx |
+| Hạ tầng | Docker Compose, Nginx 1.27 |
 
 ## Yêu cầu
 
-- Node.js 24 trở lên.
-- npm.
-- Docker Desktop nếu chạy bằng Docker.
-- PostgreSQL nếu chạy backend trực tiếp.
+- **Git** để clone repository.
+- **Docker** và **Docker Compose** (ví dụ Docker Desktop) nếu chạy toàn bộ stack hoặc chạy PostgreSQL bằng container.
+- **Node.js 24 trở lên** và **npm** nếu chạy backend/frontend trực tiếp trên máy.
+- **PostgreSQL 16** nếu chạy database trực tiếp không dùng Docker.
 
 ## Cấu trúc dự án
 
@@ -55,19 +55,45 @@ BookingApp/
 │   │       ├── providers/
 │   │       ├── users/
 │   │       └── venues/
+│   ├── test/
+│   ├── Dockerfile
+│   ├── .env.example
 │   └── package.json
 ├── frontend/
 │   ├── src/
 │   ├── public/
+│   ├── e2e/
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   ├── .env.example
 │   └── package.json
+├── .env.example
 ├── docker-compose.yml
 ├── DB.md
-└── AGENTS.md
+├── BE.md
+└── FE.md
 ```
 
 ## Chạy nhanh bằng Docker
 
-Từ thư mục gốc:
+### 1. Clone repository và cấu hình biến môi trường
+
+```bash
+git clone <repo-url>
+cd BookingApp
+```
+
+(Tuỳ chọn) Tạo file `.env` ở thư mục gốc từ `.env.example` để đặt JWT secret riêng cho Docker Compose (nếu bỏ qua, `docker-compose.yml` dùng giá trị dev mặc định):
+
+```bash
+# macOS / Linux / Git Bash
+cp .env.example .env
+
+# Windows PowerShell
+Copy-Item .env.example .env
+```
+
+### 2. Build và khởi động các container
 
 ```bash
 docker compose up -d --build
@@ -75,30 +101,43 @@ docker compose up -d --build
 
 | Thành phần | Địa chỉ |
 |---|---|
-| Frontend | http://localhost:8081 |
+| Frontend (Nginx) | http://localhost:8081 |
 | Backend API | http://localhost:3000/api |
-| Swagger | http://localhost:3000/api/docs |
+| Swagger API Docs | http://localhost:3000/api/docs |
 | PostgreSQL từ máy host | `localhost:5435` |
 
-Container backend sẽ chạy migration trước khi khởi động ứng dụng. Database được lưu trong volume `postgres_data`. Ảnh venue upload lên được lưu ở `backend/uploads` trên máy (bind mount), thư mục này không được commit.
+- Container `backend` tự động chạy `npm run migration:run` trước khi khởi động `node dist/main`.
+- Dữ liệu PostgreSQL được lưu trong volume `postgres_data`.
+- Ảnh venue upload lên được lưu trong `backend/uploads` trên máy host (bind mount), thư mục này không được commit.
+- Frontend trong Docker được build với mặc định `VITE_API_BASE_URL=http://localhost:3000/api`; `frontend/nginx.conf` cũng cấu hình proxy `/api-proxy/` tới `http://backend:3000/`.
 
-Đổi JWT secret khi chạy Docker:
+### 3. Nạp dữ liệu mẫu trong Docker
+
+Sau khi các container đã chạy (`docker compose ps` thấy `postgres` healthy và `backend` đang chạy):
 
 ```bash
-JWT_ACCESS_TOKEN="replace-with-a-long-access-secret" \
-JWT_REFRESH_TOKEN="replace-with-a-long-refresh-secret" \
-docker compose up -d --build
+docker compose exec backend npm run seed
 ```
 
-## Chạy local
+### 4. Dừng hệ thống
+
+```bash
+docker compose down
+```
+
+(Thêm `-v` nếu muốn xoá luôn volume `postgres_data`.)
+
+## Chạy local (không chạy backend/frontend trong Docker)
 
 ### 1. Khởi động PostgreSQL
+
+Dùng Docker chỉ cho database:
 
 ```bash
 docker compose up -d postgres
 ```
 
-Thông tin mặc định của database Docker:
+Thông tin mặc định của PostgreSQL trong `docker-compose.yml`:
 
 ```text
 Host: localhost
@@ -108,66 +147,98 @@ Username: booking-app
 Password: booking-app@123
 ```
 
-### 2. Cấu hình backend
+*(Nếu dùng PostgreSQL cài trực tiếp trên máy, tạo database `booking-db` và chỉnh lại `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD` tương ứng trong `backend/.env`.)*
 
-Tạo `backend/.env`:
+### 2. Cấu hình biến môi trường backend
 
-```env
-PORT=3000
-CORS_ORIGIN=http://localhost:5173
+Tạo `backend/.env` từ file mẫu:
 
-DB_HOST=localhost
-DB_PORT=5435
-DB_USERNAME=booking-app
-DB_PASSWORD=booking-app@123
-DB_NAME=booking-db
+```bash
+# macOS / Linux / Git Bash
+cp backend/.env.example backend/.env
 
-JWT_ACCESS_TOKEN=replace-with-a-secret-at-least-32-bytes
-JWT_REFRESH_TOKEN=replace-with-a-secret-at-least-32-bytes
-JWT_ACCESS_TTL=15m
-JWT_REFRESH_TTL=7d
+# Windows PowerShell
+Copy-Item backend/.env.example backend/.env
 ```
 
-Không commit `.env` hoặc secret thật vào repository.
+Các biến được kiểm tra trong `backend/src/config/env.validation.ts`:
 
-### 3. Cài dependency, migration và chạy backend
+| Biến | Bắt buộc | Mặc định / Ghi chú |
+|---|---|---|
+| `PORT` | Không | `3000` |
+| `CORS_ORIGIN` | Không | `*` (nên đặt `http://localhost:5173` khi dev) |
+| `DB_HOST` | Có | `localhost` (khi chạy local) |
+| `DB_PORT` | Có | `5435` (cổng Docker PostgreSQL map ra host) |
+| `DB_USERNAME` | Có | `booking-app` |
+| `DB_PASSWORD` | Có | `booking-app@123` |
+| `DB_NAME` | Có | `booking-db` |
+| `DB_LOGGING` | Không | `false` (`true` để in SQL query trong CLI/migration/seed) |
+| `JWT_ACCESS_TOKEN` | Có | Chuỗi bí mật ký access token (không commit) |
+| `JWT_REFRESH_TOKEN` | Có | Chuỗi bí mật ký refresh token (không commit) |
+| `JWT_ACCESS_TTL` | Không | `15m` |
+| `JWT_REFRESH_TTL` | Không | `7d` |
+
+> Không commit các file `.env` hoặc secret thật vào repository.
+
+### 3. Cài dependency, migration, seed và chạy backend
 
 ```bash
 cd backend
 npm install
 npm run migration:run
+npm run seed
 npm run start:dev
 ```
 
-Backend chạy tại `http://localhost:3000`.
+Backend chạy tại `http://localhost:3000/api` (Swagger tại `http://localhost:3000/api/docs`).
 
-### 4. Chạy frontend
+### 4. Cấu hình và chạy frontend
 
 Mở terminal khác:
 
 ```bash
+# Tạo file cấu hình từ mẫu
+cp frontend/.env.example frontend/.env
+# (Windows PowerShell: Copy-Item frontend/.env.example frontend/.env)
+
 cd frontend
 npm install
 npm run dev
 ```
 
-Frontend chạy tại địa chỉ Vite hiển thị trong terminal, thường là `http://localhost:5173`.
+Biến môi trường frontend (`frontend/.env`):
 
-Nếu backend không chạy ở `http://localhost:3000/api`, đặt `VITE_API_BASE_URL` trong `frontend/.env`.
+- `VITE_API_BASE_URL`: URL gốc của API backend, mặc định `http://localhost:3000/api` nếu không khai báo.
+- `VITE_BACKEND_URL`: Tuỳ chọn, mặc định `http://localhost:3000` cho proxy `/api-proxy` trong `vite.config.ts`.
+
+Frontend chạy tại địa chỉ Vite hiển thị trong terminal, thường là `http://localhost:5173`.
 
 ## Seed dữ liệu mẫu
 
-Sau khi migration hoàn tất, chạy các seed theo thứ tự:
+Script `npm run seed` trong `backend/package.json` chạy lần lượt 6 file theo đúng thứ tự phụ thuộc:
+
+1. `seed:user` (`src/database/seed-dataUser.ts`)
+2. `seed:provider` (`src/database/seed-dataProvider.ts`)
+3. `seed:category` (`src/database/seed-dataCategory.ts`)
+4. `seed:venue` (`src/database/seed-dataVenue.ts`)
+5. `seed:court` (`src/database/seed-dataCourt.ts`)
+6. `seed:booking` (`src/database/seed-dataBooking.ts`)
+
+Chạy trên local:
 
 ```bash
 cd backend
-npx ts-node src/database/seed-dataUser.ts
-npx ts-node src/database/seed-dataProvider.ts
-npx ts-node src/database/seed-dataCategory.ts
-npx ts-node src/database/seed-dataVenue.ts
-npx ts-node src/database/seed-dataCourt.ts
-npx ts-node src/database/seed-dataBooking.ts
+npm run seed
 ```
+
+Hoặc chạy trong container Docker:
+
+```bash
+docker compose exec backend npm run seed
+```
+
+- **Chạy lại nhiều lần (idempotent):** `seed-dataUser.ts` tra cứu theo `email` để tạo mới hoặc cập nhật, 5 file còn lại upsert theo UUID cố định nên chạy lại nhiều lần trên database đã seed sẽ không tạo bản ghi trùng.
+- **Lưu ý:** Nếu database trước đó đã có dữ liệu tạo thủ công trùng `slug` category, `(providerId, name)` venue, `(venueId, name)` court, `phone` user hoặc trùng khung giờ booking với dữ liệu mẫu, quá trình seed có thể gặp lỗi ràng buộc unique/exclusion.
 
 Tài khoản mẫu được khai báo trong `backend/src/database/seed-dataUser.ts`:
 
@@ -178,6 +249,9 @@ Tài khoản mẫu được khai báo trong `backend/src/database/seed-dataUser.
 | `staff2@vach.vn` | `Staff2@123` | `STAFF` |
 | `an@email.com` | `Customer@123` | `CUSTOMER` |
 | `binh@email.com` | `Customer2@123` | `CUSTOMER` |
+| `chi@email.com` | `Customer3@123` | `CUSTOMER` |
+| `duy@email.com` | `Customer4@123` | `CUSTOMER` |
+| `mai@email.com` | `Customer5@123` | `CUSTOMER` |
 
 > Đây chỉ là credential development. Không sử dụng trong production.
 
@@ -189,54 +263,24 @@ Tài khoản mẫu được khai báo trong `backend/src/database/seed-dataUser.
 | `/login`, `/register` | Đăng nhập và đăng ký |
 | `/home` | Trang khách hàng |
 | `/venues/:id` | Chi tiết cơ sở và sân |
+| `/bookings/new/confirm`, `/bookings/:id/confirm` | Xác nhận đặt sân |
 | `/my-bookings` | Danh sách booking |
 | `/my-bookings/:id` | Chi tiết booking |
 | `/profile` | Hồ sơ người dùng |
 | `/admin` | Dashboard quản trị |
-| `/admin/bookings` | Quản lý booking |
-| `/admin/venues` | Quản lý venue |
-| `/admin/courts` | Tổng quan sân |
+| `/admin/bookings`, `/admin/bookings/:id` | Quản lý và chi tiết booking |
+| `/admin/venues`, `/admin/venues/:id/courts` | Quản lý venue và sân theo venue |
+| `/admin/courts`, `/admin/courts/:id/schedule` | Tổng quan và lịch sân |
 | `/admin/providers` | Quản lý provider |
 | `/admin/categories` | Quản lý category |
 | `/admin/calendar` | Lịch booking |
 | `/admin/users` | Quản lý user, chỉ dành cho `ADMIN` |
 
-## API chính
+## API
 
-Swagger đầy đủ tại `http://localhost:3000/api/docs`.
-
-```text
-POST   /api/auth/register       POST   /api/auth/login
-POST   /api/auth/refresh        POST   /api/auth/logout
-GET    /api/auth/me
-
-GET    /api/providers            GET    /api/categories
-GET    /api/venues               GET    /api/courts
-GET    /api/courts/:id
-GET    /api/courts/:id/availability?date=YYYY-MM-DD
-GET    /api/courts/:id/price?startAt=...&endAt=...
-
-POST   /api/bookings/hold        POST   /api/bookings
-GET    /api/bookings             GET    /api/bookings/:id
-PATCH  /api/bookings/:id/submit-hold
-PATCH  /api/bookings/:id/confirm
-PATCH  /api/bookings/:id/reject
-PATCH  /api/bookings/:id/cancel
-GET    /api/bookings/reports/summary?year=2026&month=11
-PATCH  /api/providers/:id/activate | /deactivate
-PATCH  /api/venues/:id/activate   | /deactivate
-PATCH  /api/courts/:id/activate   | /deactivate
-POST   /api/uploads/images          (multipart, field "file")
-GET    /uploads/<file>              (ảnh tĩnh, ngoài /api)
-```
-
-Các endpoint cần xác thực dùng:
-
-```http
-Authorization: Bearer <access-token>
-```
-
-Thời gian booking phải là ISO date-time có timezone, ví dụ `2030-01-01T10:00:00+07:00` hoặc `2030-01-01T03:00:00Z`. Backend lưu thời gian theo UTC và xử lý giờ vận hành theo `Asia/Ho_Chi_Minh`.
+Swagger đầy đủ tại `http://localhost:3000/api/docs`. Danh sách endpoint,
+request/response, quyền truy cập và quy ước lỗi được tách riêng tại
+[API.md](./API.md).
 
 ## Migration và database
 
@@ -249,7 +293,7 @@ npm run migration:run
 npm run migration:revert
 ```
 
-Các bảng chính gồm users, providers, categories, venues, courts, bookings và refresh tokens. Xem chi tiết tại [DB.md](./DB.md).
+Các bảng chính gồm `users`, `providers`, `categories`, `venues`, `courts`, `bookings` và `refresh_tokens`. Xem chi tiết tại [DB.md](./DB.md).
 
 ## Build và kiểm thử
 
@@ -274,7 +318,6 @@ npm run build
 
 ## Quy tắc phát triển
 
-- Đọc [AGENTS.md](./AGENTS.md) trước khi sửa code.
 - Không commit secret hoặc file `.env`.
 - Không sửa schema trực tiếp; tạo migration mới.
 - Booking phải tiếp tục được bảo vệ bởi transaction/lock và constraint chống trùng lịch.
@@ -283,9 +326,5 @@ npm run build
 
 ## Tài liệu liên quan
 
-- [AGENTS.md](./AGENTS.md): quy tắc clean code.
+- [API.md](./API.md): danh sách và giải thích các API.
 - [DB.md](./DB.md): thiết kế database và migration.
-- [TEST.md](./TEST.md): hướng dẫn kiểm thử.
-- [PROJECT_REVIEW.md](./PROJECT_REVIEW.md): đánh giá dự án.
-- [CHANGES.md](./CHANGES.md): lịch sử thay đổi.
-- [update.md](./update.md): các hạng mục clean code đã xử lý và còn lại.
