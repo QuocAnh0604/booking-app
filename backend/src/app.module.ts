@@ -21,12 +21,10 @@ import { ProvidersPolicy } from './features/providers/providers.policy';
 import { Venue } from './features/venues/entities/venue.entity';
 import { Court } from './features/courts/entities/court.entity';
 import { VenueModule } from './features/venues/venue.module';
+import { UploadsModule } from './features/uploads/uploads.module';
 import { CourtModule } from './features/courts/court.module';
 import { VenuePolicy } from './features/venues/venue.policy';
 import { CourtPolicy } from './features/courts/court.policy';
-import { CourtPricingRule } from './features/pricing-rules/entities/court-pricing-rule.entity';
-import { PricingRuleModule } from './features/pricing-rules/pricing-rule.module';
-import { PricingRulePolicy } from './features/pricing-rules/pricing-rule.policy';
 import { RefreshToken } from './features/auths/entities/refresh-token.entity';
 import { validateEnvironment } from './config/env.validation';
 @Module({
@@ -52,7 +50,6 @@ import { validateEnvironment } from './config/env.validation';
           Booking,
           Venue,
           Court,
-          CourtPricingRule,
           RefreshToken,
         ],
       }),
@@ -80,7 +77,6 @@ import { validateEnvironment } from './config/env.validation';
         ProvidersPolicy,
         VenuePolicy,
         CourtPolicy,
-        PricingRulePolicy,
       ],
     }),
     UserModule,
@@ -89,8 +85,8 @@ import { validateEnvironment } from './config/env.validation';
     CategoryModule,
     BookingModule,
     VenueModule,
+    UploadsModule,
     CourtModule,
-    PricingRuleModule,
   ],
   controllers: [AppController],
   providers: [AppService],

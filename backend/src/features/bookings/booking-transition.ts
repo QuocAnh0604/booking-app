@@ -25,6 +25,7 @@ export function assertBookingCanChangeStatus(
 export function getStatusTransitionData(
   status: BookingStatus,
   now: Date,
+  reason?: string,
 ): Partial<Booking> {
   switch (status) {
     case BookingStatus.CONFIRMED:
@@ -39,7 +40,7 @@ export function getStatusTransitionData(
       return {
         status,
         rejectedAt: now,
-        rejectionReason: null,
+        rejectionReason: reason?.trim() || null,
         confirmedAt: null,
         cancelledAt: null,
       };

@@ -13,6 +13,9 @@ import { CreateCourtDto } from './dto/create-court.dto';
 import { FilterCourtDto } from './dto/filter-court.dto';
 import { UpdateCourtDto } from './dto/update-court.dto';
 import { Court, CourtStatus } from './entities/court.entity';
+import type { User } from '../users/entities/user.entity';
+import { isManagementRole } from '../../common/utils/roles';
+import { isCourtVisible } from './court-visibility';
 import { CourtRepository } from './repositories/court.repository';
 
 @Injectable()
@@ -40,6 +43,7 @@ export class CourtService {
         description: dto.description?.trim() || null,
         basePrice: dto.basePrice ?? 0,
         capacity: dto.capacity ?? 1,
+        ...this.peakFields(dto, null),
         status: CourtStatus.ACTIVE,
       });
     } catch (error) {
@@ -47,17 +51,23 @@ export class CourtService {
     }
   }
 
-  async findAll(filter: FilterCourtDto): Promise<Paginated<Court>> {
+  async findAll(
+    user: User | null,
+    filter: FilterCourtDto,
+  ): Promise<Paginated<Court>> {
+    const manage = isManagementRole(user);
     const [items, total] = await this.courtRepository.search({
       ...filter,
-      onlyActive: !filter.status,
+      status: manage ? filter.status : undefined,
+      onlyActive: !(manage && (filter.includeInactive || filter.status)),
     });
     return { items, total, page: filter.page, limit: filter.limit };
   }
 
-  async findOne(id: string): Promise<Court> {
+  /** Customers see a court only while it, its venue and its provider are active; staff and admin see any. */
+  async findOne(user: User | null, id: string): Promise<Court> {
     const court = await this.courtRepository.findById(id);
-    if (!court || court.status !== CourtStatus.ACTIVE)
+    if (!court || (!isManagementRole(user) && !isCourtVisible(court)))
       throw new NotFoundException('Court not found');
     return court;
   }
@@ -70,6 +80,7 @@ export class CourtService {
       data.description = dto.description.trim() || null;
     if (dto.basePrice !== undefined) data.basePrice = dto.basePrice;
     if (dto.capacity !== undefined) data.capacity = dto.capacity;
+    Object.assign(data, this.peakFields(dto, current));
     if (dto.venueId !== undefined && dto.venueId !== current.venueId) {
       const venue = await this.venueRepository.findById(dto.venueId);
       if (!venue || venue.status === VenueStatus.INACTIVE)
@@ -117,11 +128,41 @@ export class CourtService {
       status: CourtStatus.MAINTENANCE,
     }))!;
   }
+  /** Hard delete; a court that has bookings must be hidden instead. */
   async remove(id: string): Promise<Court> {
-    await this.getAny(id);
-    return (await this.courtRepository.update(id, {
-      status: CourtStatus.INACTIVE,
-    }))!;
+    const court = await this.getAny(id);
+    try {
+      await this.courtRepository.remove(id);
+    } catch (error) {
+      rethrowAsConflict(
+        error,
+        PgError.FOREIGN_KEY,
+        'Court has bookings; hide it instead',
+      );
+    }
+    return court;
+  }
+
+  /** Picks the peak fields present in `dto`; start and end are checked together with what is stored. */
+  private peakFields(
+    dto: Pick<UpdateCourtDto, 'peakPrice' | 'peakStart' | 'peakEnd'>,
+    current: Court | null,
+  ): Partial<Court> {
+    const data: Partial<Court> = {};
+    if (dto.peakPrice !== undefined) data.peakPrice = dto.peakPrice;
+    if (dto.peakStart !== undefined) data.peakStart = dto.peakStart || null;
+    if (dto.peakEnd !== undefined) data.peakEnd = dto.peakEnd || null;
+    const start = (
+      data.peakStart !== undefined ? data.peakStart : current?.peakStart
+    )?.slice(0, 5);
+    const end = (
+      data.peakEnd !== undefined ? data.peakEnd : current?.peakEnd
+    )?.slice(0, 5);
+    if (!start !== !end)
+      throw new BadRequestException('peakStart and peakEnd go together');
+    if (start && end && start >= end)
+      throw new BadRequestException('peakStart must be before peakEnd');
+    return data;
   }
 
   private async getAny(id: string): Promise<Court> {

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { UserService } from './user.service';
@@ -104,6 +105,16 @@ describe('UserService', () => {
     await expect(
       service.update(actor, 'u1', { phone: '0901000002' }),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('lets only an admin change roles', async () => {
+    const admin = { id: 'a1', role: Role.ADMIN } as User;
+    await expect(
+      service.update(admin, 'u1', { role: Role.STAFF }),
+    ).resolves.toMatchObject({ role: Role.STAFF });
+    await expect(
+      service.update(actor, 'u1', { role: Role.ADMIN }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('removes a user, 409 if bookings still reference them', async () => {

@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DeepPartial, Repository } from 'typeorm';
 import { Court, CourtStatus } from '../entities/court.entity';
+import { VenueStatus } from '../../venues/entities/venue.entity';
+import { ProviderStatus } from '../../providers/entities/provider.entity';
 
 export interface CourtSearchOptions {
   page: number;
@@ -38,6 +40,7 @@ export class CourtRepository {
     const query = this.repository
       .createQueryBuilder('court')
       .leftJoinAndSelect('court.venue', 'venue')
+      .leftJoin('venue.provider', 'provider')
       .leftJoinAndSelect('court.category', 'category');
     if (options.venueId)
       query.andWhere('court.venueId = :venueId', { venueId: options.venueId });
@@ -52,12 +55,23 @@ export class CourtRepository {
     if (options.status)
       query.andWhere('court.status = :status', { status: options.status });
     if (options.onlyActive)
-      query.andWhere('court.status = :active', { active: CourtStatus.ACTIVE });
+      query
+        .andWhere('court.status = :active', { active: CourtStatus.ACTIVE })
+        .andWhere('venue.status = :venueActive', {
+          venueActive: VenueStatus.ACTIVE,
+        })
+        .andWhere('provider.status = :providerActive', {
+          providerActive: ProviderStatus.ACTIVE,
+        });
     query
       .orderBy('court.createdAt', 'DESC')
       .skip((options.page - 1) * options.limit)
       .take(options.limit);
     return query.getManyAndCount();
+  }
+
+  async remove(id: string): Promise<void> {
+    await this.repository.delete(id);
   }
 
   async update(id: string, data: DeepPartial<Court>): Promise<Court | null> {

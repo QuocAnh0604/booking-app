@@ -61,4 +61,17 @@ describe('ProvidersService', () => {
       ConflictException,
     );
   });
+
+  it('hides and shows a provider', async () => {
+    repo.update.mockImplementation(async (_id: string, data: object) => ({
+      id: 'p1',
+      ...data,
+    }));
+    await expect(service.deactivate('p1')).resolves.toMatchObject({
+      status: 'INACTIVE',
+    });
+    await expect(service.activate('p1')).resolves.toMatchObject({
+      status: 'ACTIVE',
+    });
+  });
 });

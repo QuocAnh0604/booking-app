@@ -1,12 +1,25 @@
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module';
+import {
+  UPLOAD_DIR,
+  UPLOAD_URL_PREFIX,
+} from './features/uploads/uploads.service';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const configService = app.get(ConfigService);
   app.setGlobalPrefix('api');
+  // Uploaded venue images, outside the /api prefix: GET /uploads/<file>.
+  app.useStaticAssets(UPLOAD_DIR, {
+    prefix: UPLOAD_URL_PREFIX,
+    index: false,
+    setHeaders: (res: { setHeader(name: string, value: string): void }) => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+    },
+  });
   app.enableCors({
     origin: configService.get<string>('CORS_ORIGIN', '*'),
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],

@@ -1,5 +1,6 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsInt,
   IsOptional,
@@ -39,4 +40,12 @@ export class FilterCourtDto {
   @IsOptional()
   @IsEnum(CourtStatus)
   status?: CourtStatus;
+
+  // Staff and admin only: also list hidden items (and items of hidden parents).
+  @IsOptional()
+  @Transform(
+    ({ value }: { value: unknown }) => value === true || value === 'true',
+  )
+  @IsBoolean()
+  includeInactive?: boolean;
 }

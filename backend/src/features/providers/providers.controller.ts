@@ -51,6 +51,20 @@ export class ProvidersController {
     return this.providersService.update(id, updateProviderDto);
   }
 
+  @Patch(':id/activate')
+  @HttpCode(HttpStatus.OK)
+  @Can(ProvidersPolicy, 'update')
+  activate(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.providersService.activate(id);
+  }
+
+  @Patch(':id/deactivate')
+  @HttpCode(HttpStatus.OK)
+  @Can(ProvidersPolicy, 'update')
+  deactivate(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.providersService.deactivate(id);
+  }
+
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   @Can(ProvidersPolicy, 'remove')

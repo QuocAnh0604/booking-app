@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -11,16 +12,17 @@ import { BookingStatus } from '../../common/enums/booking-status.enum';
 import { Role } from '../../common/enums/role.enum';
 import { User } from '../users/entities/user.entity';
 import { Booking } from './entities/booking.entity';
-import { Court, CourtStatus } from '../courts/entities/court.entity';
+import { Court } from '../courts/entities/court.entity';
 import { BookingPolicy } from './booking.policy';
 import { CourtRepository } from '../courts/repositories/court.repository';
+import { isCourtVisible } from '../courts/court-visibility';
 import { PgError, rethrowAsConflict } from '../../common/utils/db-error';
 import {
   APP_TIME_ZONE,
   APP_UTC_OFFSET,
   parseSlot,
 } from '../../common/utils/time';
-import { PricingRuleService } from '../pricing-rules/pricing-rule.service';
+import { quoteCourtPrice, type PriceQuote } from './court-price';
 import { assertWithinVenueHours } from '../../common/utils/venue-hours';
 import {
   assertBookingCanChangeStatus,
@@ -33,6 +35,23 @@ const MILLISECONDS_PER_MINUTE = 60_000;
 const CANCELLATION_FREE_HOURS = 24;
 const CANCELLATION_PARTIAL_FEE_HOURS = 6;
 const PARTIAL_CANCELLATION_FEE_RATE = 0.3;
+export interface ReportSummary {
+  year: number;
+  month: number | null;
+  statusCounts: Record<BookingStatus, number>;
+  total: number;
+  monthly: { month: number; count: number }[] | null;
+  revenue: number;
+  dailyRevenue: { day: number; revenue: number }[] | null;
+  /** Years that have bookings, newest first, always including the current year. */
+  years: number[];
+}
+
+const CANCELLABLE_STATUSES = new Set<BookingStatus>([
+  BookingStatus.HELD,
+  BookingStatus.PENDING,
+  BookingStatus.CONFIRMED,
+]);
 
 @Injectable()
 export class BookingService {
@@ -40,7 +59,6 @@ export class BookingService {
     private readonly bookingRepository: BookingRepository,
     private readonly bookingPolicy: BookingPolicy,
     private readonly courtRepository: CourtRepository,
-    private readonly pricing: PricingRuleService,
   ) {}
 
   create(user: User, dto: CreateBookingDto): Promise<Booking> {
@@ -71,12 +89,10 @@ export class BookingService {
         'Hold has expired, please select the slot again',
       );
     }
-    const updated = await this.updateBooking(id, booking.courtId, {
+    return this.updateFromStatus(booking, {
       status: BookingStatus.PENDING,
       expiresAt: null,
     });
-    if (!updated) throw new NotFoundException('Booking not found');
-    return updated;
   }
 
   private async book(
@@ -95,7 +111,7 @@ export class BookingService {
     const court = await this.getActiveCourt(dto.courtId);
     assertWithinVenueHours(startAt, endAt, court.venue);
     const quantity = dto.quantity ?? 1;
-    const price = await this.price(court, startAt, endAt, quantity);
+    const price = this.price(court, startAt, endAt, quantity);
     return this.saveOrConflict(() =>
       this.bookingRepository.createOnCourt({
         courtId: court.id,
@@ -113,25 +129,31 @@ export class BookingService {
 
   private async getActiveCourt(courtId: string): Promise<Court> {
     const court = await this.courtRepository.findById(courtId);
-    if (!court || court.status !== CourtStatus.ACTIVE) {
+    if (!court || !isCourtVisible(court)) {
       throw new BadRequestException('Court does not exist or is not active');
     }
     return court;
   }
 
-  /** Snapshot of the price at booking time, from the court's active pricing rules. */
-  private async price(
-    court: { id: string; basePrice: number },
+  /** Price preview for a slot, the same numbers a booking would store. */
+  async quote(
+    courtId: string,
+    start: string,
+    end: string,
+  ): Promise<PriceQuote & { courtId: string }> {
+    const court = await this.getActiveCourt(courtId);
+    const { startAt, endAt } = parseSlot(start, end);
+    return { courtId, ...quoteCourtPrice(court, startAt, endAt) };
+  }
+
+  /** Snapshot of the price at booking time, from the court's base price and peak window. */
+  private price(
+    court: Court,
     startAt: Date,
     endAt: Date,
     quantity: number,
-  ): Promise<{ unitPrice: string; totalPrice: string }> {
-    const quote = await this.pricing.quoteFor(
-      court.id,
-      court.basePrice,
-      startAt,
-      endAt,
-    );
+  ): { unitPrice: string; totalPrice: string } {
+    const quote = quoteCourtPrice(court, startAt, endAt);
     return {
       unitPrice: quote.unitPrice.toFixed(2),
       totalPrice: (quote.totalPrice * quantity).toFixed(2),
@@ -185,6 +207,59 @@ export class BookingService {
   ): ReturnType<BookingRepository['countByMonth']> {
     this.assertCanViewReports(user);
     return this.bookingRepository.countByMonth(year, APP_TIME_ZONE);
+  }
+
+  /** Booking counts by status, bookings per month (year view), revenue and revenue per day (month view). */
+  async reportSummary(
+    user: User,
+    year: number,
+    month?: number,
+  ): Promise<ReportSummary> {
+    this.assertCanViewReports(user);
+    const raw = await this.bookingRepository.reportSummary(
+      year,
+      month ?? null,
+      APP_TIME_ZONE,
+    );
+    const statusCounts = Object.fromEntries(
+      Object.values(BookingStatus).map((status) => [status, 0]),
+    ) as Record<BookingStatus, number>;
+    for (const row of raw.statusCounts) statusCounts[row.status] = row.count;
+
+    const byMonth = new Map(raw.monthly.map((row) => [row.month, row.count]));
+    const byDay = new Map(
+      raw.dailyRevenue.map((row) => [row.day, Number(row.revenue)]),
+    );
+    const daysInMonth = month
+      ? new Date(Date.UTC(year, month, 0)).getUTCDate()
+      : 0;
+    const thisYear = new Date().getFullYear();
+
+    return {
+      year,
+      month: month ?? null,
+      statusCounts,
+      total: raw.statusCounts.reduce((sum, row) => sum + row.count, 0),
+      monthly: month
+        ? null
+        : Array.from({ length: 12 }, (_, i) => ({
+            month: i + 1,
+            count: byMonth.get(i + 1) ?? 0,
+          })),
+      revenue: Number(raw.revenue),
+      dailyRevenue: month
+        ? Array.from({ length: daysInMonth }, (_, i) => ({
+            day: i + 1,
+            revenue: byDay.get(i + 1) ?? 0,
+          }))
+        : null,
+      years: Array.from(
+        {
+          length: thisYear - Math.min(raw.firstYear ?? thisYear, thisYear) + 1,
+        },
+        (_, i) => thisYear - i,
+      ),
+    };
   }
 
   private assertCanViewReports(user: User): void {
@@ -251,7 +326,7 @@ export class BookingService {
     assertWithinVenueHours(startAt, endAt, court.venue);
     Object.assign(
       data,
-      await this.price(
+      this.price(
         court,
         startAt,
         endAt,
@@ -291,17 +366,16 @@ export class BookingService {
     return { message: 'Booking deleted successfully' };
   }
 
-  async cancel(user: User, id: string): Promise<Booking> {
+  async cancel(user: User, id: string, reason?: string): Promise<Booking> {
     const booking = await this.bookingRepository.findById(id);
     if (!booking) throw new NotFoundException('Booking not found');
     if (!this.bookingPolicy.canCancel(user, booking)) {
       throw new ForbiddenException('You can only cancel an allowed booking');
     }
-    if (booking.status === BookingStatus.CANCELLED) {
-      throw new BadRequestException('Booking is already cancelled');
-    }
-    if (booking.status === BookingStatus.REJECTED) {
-      throw new BadRequestException('Rejected bookings cannot be cancelled');
+    if (!CANCELLABLE_STATUSES.has(booking.status)) {
+      throw new BadRequestException(
+        `A ${booking.status} booking cannot be cancelled`,
+      );
     }
 
     const now = new Date();
@@ -315,27 +389,31 @@ export class BookingService {
     const hoursUntilCheckIn =
       (checkInAt.getTime() - now.getTime()) /
       (MINUTES_PER_HOUR * MILLISECONDS_PER_MINUTE);
+    // The fee applies when the owner cancels their own booking (any role);
+    // staff or admin cancelling someone else's booking is the venue's call, so it is free.
     const feeRate =
-      hoursUntilCheckIn >= CANCELLATION_FREE_HOURS
+      booking.userId !== user.id
         ? 0
-        : hoursUntilCheckIn >= CANCELLATION_PARTIAL_FEE_HOURS
-          ? PARTIAL_CANCELLATION_FEE_RATE
-          : 1;
+        : hoursUntilCheckIn >= CANCELLATION_FREE_HOURS
+          ? 0
+          : hoursUntilCheckIn >= CANCELLATION_PARTIAL_FEE_HOURS
+            ? PARTIAL_CANCELLATION_FEE_RATE
+            : 1;
     const cancellationFee = (Number(booking.totalPrice) * feeRate).toFixed(2);
 
-    const updated = await this.updateBooking(id, booking.courtId, {
+    return this.updateFromStatus(booking, {
       status: BookingStatus.CANCELLED,
       cancelledAt: now,
       cancellationFee,
+      cancellationReason: reason?.trim() || null,
       confirmedAt: null,
     });
-    if (!updated) throw new NotFoundException('Booking not found');
-    return updated;
   }
   async changeStatus(
     user: User,
     id: string,
     status: BookingStatus,
+    reason?: string,
   ): Promise<Booking> {
     if (!this.bookingPolicy.canChangeStatus(user)) {
       throw new ForbiddenException('You cannot change booking status');
@@ -344,10 +422,26 @@ export class BookingService {
     const booking = await this.bookingRepository.findById(id);
     if (!booking) throw new NotFoundException('Booking not found');
     assertBookingCanChangeStatus(booking.status, status);
-    const data = getStatusTransitionData(status, new Date());
+    const data = getStatusTransitionData(status, new Date(), reason);
+    return this.updateFromStatus(booking, data);
+  }
 
-    const updated = await this.updateBooking(id, booking.courtId, data);
-    if (!updated) throw new NotFoundException('Booking not found');
+  /** Applies `data` only if the booking still has the status it was read with, else 409. */
+  private async updateFromStatus(
+    booking: Booking,
+    data: Partial<Booking>,
+  ): Promise<Booking> {
+    const updated = await this.bookingRepository.updateInCourtTransaction(
+      booking.id,
+      booking.courtId,
+      data,
+      booking.status,
+    );
+    if (!updated) {
+      throw new ConflictException(
+        'Booking was changed by someone else, please reload',
+      );
+    }
     return updated;
   }
 

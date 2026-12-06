@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import { BookingService } from './booking.service';
 import { BookingPolicy } from './booking.policy';
-import { PricingRuleService } from '../pricing-rules/pricing-rule.service';
 import { BookingStatus } from '../../common/enums/booking-status.enum';
 import { Role } from '../../common/enums/role.enum';
 import { CourtStatus } from '../courts/entities/court.entity';
@@ -19,7 +18,7 @@ describe('BookingService', () => {
     id: 'c1',
     basePrice: 100,
     status: CourtStatus.ACTIVE,
-    venue: { openTime: '06:00', closeTime: '22:00' },
+    venue: { openTime: '06:00', closeTime: '22:00', status: 'ACTIVE' },
   };
   const tomorrow = (hour: number) => {
     const d = new Date(Date.now() + 86_400_000);
@@ -34,20 +33,17 @@ describe('BookingService', () => {
     bookings = {
       createOnCourt: jest.fn(async (data) => data),
       update: jest.fn(async (_id, data) => data),
+      updateInCourtTransaction: jest.fn(async (_id, _courtId, data) => data),
+      reportSummary: jest.fn(),
       findById: jest.fn(),
       expireStaleHolds: jest.fn(async () => undefined),
     };
     const courts = { findById: jest.fn(async () => court) };
-    // Real pricing with no rules: base price per hour.
-    const pricing = new PricingRuleService(
-      { findActiveByCourt: jest.fn(async () => []) } as never,
-      courts as never,
-    );
+    // Real pricing; the test court has no peak window, so base price per hour.
     service = new BookingService(
       bookings as never,
       new BookingPolicy(),
       courts as never,
-      pricing,
     );
   });
 
@@ -243,6 +239,84 @@ describe('BookingService', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
+  it('stores the rejection and cancellation reasons', async () => {
+    bookings.findById.mockResolvedValue({
+      id: 'b1',
+      userId: 'u1',
+      status: BookingStatus.PENDING,
+      startAt: new Date(Date.now() + 48 * 3_600_000),
+      totalPrice: '100.00',
+    });
+    await expect(
+      service.changeStatus(staff, 'b1', BookingStatus.REJECTED, ' Bảo trì '),
+    ).resolves.toMatchObject({ rejectionReason: 'Bảo trì' });
+    await expect(
+      service.cancel(staff, 'b1', 'Mất điện'),
+    ).resolves.toMatchObject({ cancellationReason: 'Mất điện' });
+  });
+
+  it('charges only the owner; staff cancelling another user booking is free', async () => {
+    const startAt = new Date(Date.now() + 2 * 3_600_000);
+    bookings.findById.mockResolvedValue({
+      id: 'b1',
+      userId: 'u1',
+      status: BookingStatus.CONFIRMED,
+      startAt,
+      totalPrice: '100.00',
+    });
+    await expect(service.cancel(staff, 'b1')).resolves.toMatchObject({
+      cancellationFee: '0.00',
+    });
+    // Staff cancelling their own booking pays like any customer.
+    bookings.findById.mockResolvedValue({
+      id: 'b2',
+      userId: 's1',
+      status: BookingStatus.CONFIRMED,
+      startAt,
+      totalPrice: '100.00',
+    });
+    await expect(service.cancel(staff, 'b2')).resolves.toMatchObject({
+      cancellationFee: '100.00',
+    });
+  });
+
+  it('does not cancel an expired booking', async () => {
+    bookings.findById.mockResolvedValue({
+      id: 'b1',
+      userId: 'u1',
+      status: BookingStatus.EXPIRED,
+      startAt: new Date(Date.now() + 48 * 3_600_000),
+      totalPrice: '100.00',
+    });
+    await expect(service.cancel(customer, 'b1')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
+  it('returns 409 when the status changed before the update', async () => {
+    bookings.findById.mockResolvedValue({
+      id: 'b1',
+      courtId: 'c1',
+      userId: 'u1',
+      status: BookingStatus.PENDING,
+      startAt: new Date(Date.now() + 48 * 3_600_000),
+      totalPrice: '100.00',
+    });
+    bookings.updateInCourtTransaction.mockResolvedValue(null);
+    await expect(service.cancel(customer, 'b1')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    await expect(
+      service.changeStatus(staff, 'b1', BookingStatus.CONFIRMED),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(bookings.updateInCourtTransaction).toHaveBeenLastCalledWith(
+      'b1',
+      'c1',
+      expect.anything(),
+      BookingStatus.PENDING,
+    );
+  });
+
   it('does not confirm a cancelled booking', async () => {
     bookings.findById.mockResolvedValue({
       id: 'b1',
@@ -251,6 +325,64 @@ describe('BookingService', () => {
     await expect(
       service.changeStatus(staff, 'b1', BookingStatus.CONFIRMED),
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(bookings.update).not.toHaveBeenCalled();
+    expect(bookings.updateInCourtTransaction).not.toHaveBeenCalled();
+  });
+
+  describe('reportSummary', () => {
+    const thisYear = new Date().getFullYear();
+
+    it('fills all 12 months and every status for a year', async () => {
+      bookings.reportSummary.mockResolvedValue({
+        statusCounts: [
+          { status: BookingStatus.CONFIRMED, count: 3 },
+          { status: BookingStatus.PENDING, count: 2 },
+        ],
+        monthly: [{ month: 11, count: 5 }],
+        revenue: '660000.00',
+        dailyRevenue: [],
+        firstYear: thisYear - 1,
+      });
+      const report = await service.reportSummary(staff, thisYear);
+      expect(bookings.reportSummary).toHaveBeenCalledWith(
+        thisYear,
+        null,
+        'Asia/Ho_Chi_Minh',
+      );
+      expect(report.total).toBe(5);
+      expect(report.statusCounts).toMatchObject({
+        CONFIRMED: 3,
+        PENDING: 2,
+        EXPIRED: 0,
+        CANCELLED: 0,
+      });
+      expect(report.monthly).toHaveLength(12);
+      expect(report.monthly?.[10]).toEqual({ month: 11, count: 5 });
+      expect(report.monthly?.[0]).toEqual({ month: 1, count: 0 });
+      expect(report.revenue).toBe(660000);
+      expect(report.dailyRevenue).toBeNull();
+      expect(report.years).toEqual([thisYear, thisYear - 1]);
+    });
+
+    it('returns one entry per day of the chosen month', async () => {
+      bookings.reportSummary.mockResolvedValue({
+        statusCounts: [],
+        monthly: [],
+        revenue: '300000.00',
+        dailyRevenue: [{ day: 29, revenue: '300000.00' }],
+        firstYear: null,
+      });
+      const report = await service.reportSummary(staff, 2028, 2);
+      expect(report.monthly).toBeNull();
+      expect(report.total).toBe(0);
+      expect(report.dailyRevenue).toHaveLength(29);
+      expect(report.dailyRevenue?.[28]).toEqual({ day: 29, revenue: 300000 });
+      expect(report.years).toEqual([thisYear]);
+    });
+
+    it('is for staff and admin only', async () => {
+      await expect(
+        service.reportSummary(customer, thisYear),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
   });
 });

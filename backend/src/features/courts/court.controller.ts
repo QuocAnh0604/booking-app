@@ -12,6 +12,8 @@ import {
   Query,
 } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
+import { CurrentUser } from '@nestjs/authentication';
+import type { User } from '../users/entities/user.entity';
 import { CourtPolicy } from './court.policy';
 import { CourtService } from './court.service';
 import { CreateCourtDto } from './dto/create-court.dto';
@@ -31,14 +33,17 @@ export class CourtController {
 
   @Get()
   @Can(CourtPolicy, 'view')
-  findAll(@Query() filter: FilterCourtDto) {
-    return this.courtService.findAll(filter);
+  findAll(@CurrentUser() user: User, @Query() filter: FilterCourtDto) {
+    return this.courtService.findAll(user, filter);
   }
 
   @Get(':id')
   @Can(CourtPolicy, 'view')
-  findOne(@Param('id', new ParseUUIDPipe()) id: string) {
-    return this.courtService.findOne(id);
+  findOne(
+    @CurrentUser() user: User,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.courtService.findOne(user, id);
   }
 
   @Patch(':id')

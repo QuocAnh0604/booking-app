@@ -11,12 +11,16 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { MonthlyReportQueryDto } from './dto/booking-query.dto';
+import {
+  MonthlyReportQueryDto,
+  ReportSummaryQueryDto,
+} from './dto/booking-query.dto';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { BookingService } from './booking.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { UpdateBookingDto } from './dto/update-booking.dto';
+import { BookingReasonDto } from './dto/booking-reason.dto';
 import type { User } from '../users/entities/user.entity';
 import { BookingStatus } from '../../common/enums/booking-status.enum';
 
@@ -72,6 +76,15 @@ export class BookingController {
     return this.bookingService.reportByStatus(user);
   }
 
+  @Get('reports/summary')
+  @Can.Anyone()
+  reportSummary(
+    @CurrentUser() user: User,
+    @Query() query: ReportSummaryQueryDto,
+  ) {
+    return this.bookingService.reportSummary(user, query.year, query.month);
+  }
+
   @Get('reports/monthly')
   @Can.Anyone()
   reportByMonth(
@@ -107,8 +120,14 @@ export class BookingController {
   reject(
     @CurrentUser() user: User,
     @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: BookingReasonDto,
   ) {
-    return this.bookingService.changeStatus(user, id, BookingStatus.REJECTED);
+    return this.bookingService.changeStatus(
+      user,
+      id,
+      BookingStatus.REJECTED,
+      dto.reason,
+    );
   }
 
   @Patch(':id/cancel')
@@ -117,8 +136,9 @@ export class BookingController {
   cancel(
     @CurrentUser() user: User,
     @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: BookingReasonDto,
   ) {
-    return this.bookingService.cancel(user, id);
+    return this.bookingService.cancel(user, id, dto.reason);
   }
 
   @Patch(':id')

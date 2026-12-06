@@ -49,6 +49,16 @@ export class Court {
   @Column({ type: 'int', default: 1 })
   capacity!: number;
 
+  // Null peakPrice or window: every hour costs basePrice.
+  @Column({ type: 'int', nullable: true })
+  peakPrice!: number | null;
+
+  @Column({ type: 'time', nullable: true })
+  peakStart!: string | null;
+
+  @Column({ type: 'time', nullable: true })
+  peakEnd!: string | null;
+
   @Column({ type: 'enum', enum: CourtStatus, default: CourtStatus.ACTIVE })
   status!: CourtStatus;
 

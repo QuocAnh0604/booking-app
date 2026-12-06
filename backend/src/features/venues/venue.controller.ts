@@ -12,6 +12,8 @@ import {
   Query,
 } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
+import { CurrentUser } from '@nestjs/authentication';
+import type { User } from '../users/entities/user.entity';
 import { VenuePolicy } from './venue.policy';
 import { VenueService } from './venue.service';
 import { CreateVenueDto } from './dto/create-venue.dto';
@@ -31,14 +33,17 @@ export class VenueController {
 
   @Get()
   @Can(VenuePolicy, 'view')
-  findAll(@Query() filter: FilterVenueDto) {
-    return this.venueService.findAll(filter);
+  findAll(@CurrentUser() user: User, @Query() filter: FilterVenueDto) {
+    return this.venueService.findAll(user, filter);
   }
 
   @Get(':id')
   @Can(VenuePolicy, 'view')
-  findOne(@Param('id', new ParseUUIDPipe()) id: string) {
-    return this.venueService.findOne(id);
+  findOne(
+    @CurrentUser() user: User,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.venueService.findOne(user, id);
   }
 
   @Patch(':id')
@@ -54,6 +59,12 @@ export class VenueController {
   @Can(VenuePolicy, 'update')
   activate(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.venueService.activate(id);
+  }
+
+  @Patch(':id/deactivate')
+  @Can(VenuePolicy, 'update')
+  deactivate(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.venueService.deactivate(id);
   }
 
   @Delete(':id')

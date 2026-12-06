@@ -67,6 +67,9 @@ export class Booking {
   @Column({ type: 'timestamptz', nullable: true, default: null })
   cancelledAt!: Date | null;
 
+  @Column({ type: 'text', nullable: true })
+  cancellationReason!: string | null;
+
   @Column({ type: 'timestamptz', nullable: true, default: null })
   confirmedAt!: Date | null;
 

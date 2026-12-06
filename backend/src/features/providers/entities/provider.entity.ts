@@ -8,6 +8,11 @@ import {
 } from 'typeorm';
 import { Venue } from '../../venues/entities/venue.entity';
 
+export enum ProviderStatus {
+  ACTIVE = 'ACTIVE',
+  INACTIVE = 'INACTIVE',
+}
+
 @Entity('providers')
 export class Provider {
   @PrimaryGeneratedColumn('uuid')
@@ -24,6 +29,14 @@ export class Provider {
 
   @Column({ type: 'text', nullable: true })
   description!: string | null;
+
+  // INACTIVE hides the provider's venues and courts from customers.
+  @Column({
+    type: 'enum',
+    enum: ProviderStatus,
+    default: ProviderStatus.ACTIVE,
+  })
+  status!: ProviderStatus;
 
   @Column({ type: 'varchar', length: 500, nullable: true })
   imageUrl!: string | null;

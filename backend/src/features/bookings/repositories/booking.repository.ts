@@ -54,20 +54,26 @@ export class BookingRepository {
     return this.findById(id);
   }
 
+  /**
+   * Updates under the court lock. With `expectedStatus`, the row changes only if it still has
+   * that status; null means someone changed it first (e.g. confirm racing a cancel).
+   */
   async updateInCourtTransaction(
     id: string,
     courtId: string,
     data: DeepPartial<Booking>,
+    expectedStatus?: BookingStatus,
   ): Promise<Booking | null> {
     return this.repository.manager.transaction(async (manager) => {
       await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
         courtId,
       ]);
-      await manager.update(
+      const result = await manager.update(
         Booking,
-        id,
+        expectedStatus ? { id, status: expectedStatus } : id,
         data as QueryDeepPartialEntity<Booking>,
       );
+      if (expectedStatus && !result.affected) return null;
       return manager.findOne(Booking, {
         where: { id },
         relations: { user: true, court: { venue: true, category: true } },
@@ -119,6 +125,74 @@ export class BookingRepository {
       .groupBy('month')
       .orderBy('month')
       .getRawMany<{ month: string; count: number }>();
+  }
+
+  /**
+   * Report figures for a year, or one month of it, by play time (startAt) in `timeZone`.
+   * Every number is aggregated in SQL; revenue counts CONFIRMED bookings only.
+   */
+  async reportSummary(
+    year: number,
+    month: number | null,
+    timeZone: string,
+  ): Promise<{
+    statusCounts: { status: BookingStatus; count: number }[];
+    monthly: { month: number; count: number }[];
+    revenue: string;
+    dailyRevenue: { day: number; revenue: string }[];
+    firstYear: number | null;
+  }> {
+    const local = `(b."startAt" AT TIME ZONE :tz)`;
+    const inPeriod = () => {
+      const query = this.repository
+        .createQueryBuilder('b')
+        .where(`EXTRACT(YEAR FROM ${local}) = :year`, { tz: timeZone, year });
+      return month
+        ? query.andWhere(`EXTRACT(MONTH FROM ${local}) = :month`, { month })
+        : query;
+    };
+    const confirmed = { confirmed: BookingStatus.CONFIRMED };
+
+    const [statusCounts, monthly, revenueRow, dailyRevenue, firstYearRow] =
+      await Promise.all([
+        inPeriod()
+          .select('b.status', 'status')
+          .addSelect('COUNT(*)::int', 'count')
+          .groupBy('b.status')
+          .getRawMany<{ status: BookingStatus; count: number }>(),
+        month
+          ? Promise.resolve([])
+          : inPeriod()
+              .select(`EXTRACT(MONTH FROM ${local})::int`, 'month')
+              .addSelect('COUNT(*)::int', 'count')
+              .groupBy('month')
+              .getRawMany<{ month: number; count: number }>(),
+        inPeriod()
+          .select('COALESCE(SUM(b."totalPrice"), 0)::text', 'revenue')
+          .andWhere('b.status = :confirmed', confirmed)
+          .getRawOne<{ revenue: string }>(),
+        month
+          ? inPeriod()
+              .select(`EXTRACT(DAY FROM ${local})::int`, 'day')
+              .addSelect('SUM(b."totalPrice")::text', 'revenue')
+              .andWhere('b.status = :confirmed', confirmed)
+              .groupBy('day')
+              .getRawMany<{ day: number; revenue: string }>()
+          : Promise.resolve([]),
+        this.repository
+          .createQueryBuilder('b')
+          .select(`MIN(EXTRACT(YEAR FROM ${local}))::int`, 'year')
+          .setParameter('tz', timeZone)
+          .getRawOne<{ year: number | null }>(),
+      ]);
+
+    return {
+      statusCounts,
+      monthly,
+      revenue: revenueRow?.revenue ?? '0',
+      dailyRevenue,
+      firstYear: firstYearRow?.year ?? null,
+    };
   }
 
   // Frees the slot before an insert, so the overlap constraint does not count stale holds.

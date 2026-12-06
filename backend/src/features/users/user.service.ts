@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -140,9 +141,17 @@ export class UserService {
       data.phone = phone;
     }
 
+    if (updateUserDto.role !== undefined) {
+      // Self-service edits go through the same endpoint; only an admin may change roles.
+      if (user.role !== Role.ADMIN) {
+        throw new ForbiddenException('Only an admin can change roles');
+      }
+      data.role = updateUserDto.role;
+    }
+
     if (Object.keys(data).length === 0) {
       throw new BadRequestException(
-        'At least one of name, email or phone is required',
+        'At least one of name, email, phone or role is required',
       );
     }
 

@@ -5,6 +5,8 @@ import {
 } from '@nestjs/common';
 import { VenueService } from './venue.service';
 import { VenueStatus } from './entities/venue.entity';
+import { Role } from '../../common/enums/role.enum';
+import type { User } from '../users/entities/user.entity';
 
 describe('VenueService', () => {
   const current = {
@@ -12,7 +14,10 @@ describe('VenueService', () => {
     providerId: 'p1',
     name: 'Venue 1',
     status: VenueStatus.ACTIVE,
+    provider: { status: 'ACTIVE' },
   };
+  const customer = { id: 'u1', role: Role.CUSTOMER } as User;
+  const staff = { id: 's1', role: Role.STAFF } as User;
   const dto = { providerId: 'p1', name: ' Venue 2 ', address: ' 1 Main St ' };
   let venues: Record<string, jest.Mock>;
   let providers: Record<string, jest.Mock>;
@@ -25,6 +30,7 @@ describe('VenueService', () => {
       findById: jest.fn(async () => current),
       findByProviderAndName: jest.fn(async () => null),
       search: jest.fn(async () => [[current], 1]),
+      remove: jest.fn(async () => undefined),
     };
     providers = { findById: jest.fn(async () => ({ id: 'p1' })) };
     service = new VenueService(venues as never, providers as never);
@@ -54,18 +60,42 @@ describe('VenueService', () => {
   });
 
   it('lists active venues and hides inactive ones', async () => {
-    await expect(service.findAll({ page: 2, limit: 5 })).resolves.toEqual({
-      items: [current],
-      total: 1,
-      page: 2,
+    await expect(
+      service.findAll(customer, { page: 2, limit: 5 }),
+    ).resolves.toEqual({ items: [current], total: 1, page: 2, limit: 5 });
+    expect(venues.search).toHaveBeenLastCalledWith(
+      expect.objectContaining({ onlyActive: true }),
+    );
+    // includeInactive is honoured for staff only.
+    await service.findAll(customer, {
+      page: 1,
       limit: 5,
+      includeInactive: true,
     });
-    await expect(service.findOne('v1')).resolves.toBe(current);
-    venues.findById.mockResolvedValueOnce({
+    expect(venues.search).toHaveBeenLastCalledWith(
+      expect.objectContaining({ onlyActive: true }),
+    );
+    await service.findAll(staff, { page: 1, limit: 5, includeInactive: true });
+    expect(venues.search).toHaveBeenLastCalledWith(
+      expect.objectContaining({ onlyActive: false }),
+    );
+    await expect(service.findOne(customer, 'v1')).resolves.toBe(current);
+    venues.findById.mockResolvedValue({
       ...current,
       status: VenueStatus.INACTIVE,
     });
-    await expect(service.findOne('v1')).rejects.toBeInstanceOf(
+    await expect(service.findOne(customer, 'v1')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    await expect(service.findOne(staff, 'v1')).resolves.toMatchObject({
+      status: VenueStatus.INACTIVE,
+    });
+    // A hidden provider hides its venue.
+    venues.findById.mockResolvedValue({
+      ...current,
+      provider: { status: 'INACTIVE' },
+    });
+    await expect(service.findOne(customer, 'v1')).rejects.toBeInstanceOf(
       NotFoundException,
     );
   });
@@ -98,13 +128,19 @@ describe('VenueService', () => {
     );
   });
 
-  it('activates and hides, 404 on unknown', async () => {
+  it('activates, hides, deletes, 404 on unknown', async () => {
     await expect(service.activate('v1')).resolves.toMatchObject({
       status: VenueStatus.ACTIVE,
     });
-    await expect(service.remove('v1')).resolves.toMatchObject({
+    await expect(service.deactivate('v1')).resolves.toMatchObject({
       status: VenueStatus.INACTIVE,
     });
+    await expect(service.remove('v1')).resolves.toBe(current);
+    expect(venues.remove).toHaveBeenCalledWith('v1');
+    venues.remove.mockRejectedValueOnce({ code: '23503' });
+    await expect(service.remove('v1')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
     venues.findById.mockResolvedValueOnce(null);
     await expect(service.remove('x')).rejects.toBeInstanceOf(NotFoundException);
   });

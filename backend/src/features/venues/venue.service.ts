@@ -11,6 +11,9 @@ import { CreateVenueDto } from './dto/create-venue.dto';
 import { FilterVenueDto } from './dto/filter-venue.dto';
 import { UpdateVenueDto } from './dto/update-venue.dto';
 import { Venue, VenueStatus } from './entities/venue.entity';
+import type { User } from '../users/entities/user.entity';
+import { isManagementRole } from '../../common/utils/roles';
+import { isVenueVisible } from './venue-visibility';
 import { VenueRepository } from './repositories/venue.repository';
 
 @Injectable()
@@ -48,17 +51,21 @@ export class VenueService {
     }
   }
 
-  async findAll(filter: FilterVenueDto): Promise<Paginated<Venue>> {
+  async findAll(
+    user: User | null,
+    filter: FilterVenueDto,
+  ): Promise<Paginated<Venue>> {
     const [items, total] = await this.venueRepository.search({
       ...filter,
-      onlyActive: true,
+      onlyActive: !(filter.includeInactive && isManagementRole(user)),
     });
     return { items, total, page: filter.page, limit: filter.limit };
   }
 
-  async findOne(id: string): Promise<Venue> {
+  /** Customers see a venue only while it and its provider are active; staff and admin see any. */
+  async findOne(user: User | null, id: string): Promise<Venue> {
     const venue = await this.venueRepository.findById(id);
-    if (!venue || venue.status === VenueStatus.INACTIVE)
+    if (!venue || (!isManagementRole(user) && !isVenueVisible(venue)))
       throw new NotFoundException('Venue not found');
     return venue;
   }
@@ -108,11 +115,26 @@ export class VenueService {
     }))!;
   }
 
-  async remove(id: string): Promise<Venue> {
+  async deactivate(id: string): Promise<Venue> {
     await this.getAny(id);
     return (await this.venueRepository.update(id, {
       status: VenueStatus.INACTIVE,
     }))!;
+  }
+
+  /** Hard delete; a venue that still has courts must be hidden instead. */
+  async remove(id: string): Promise<Venue> {
+    const venue = await this.getAny(id);
+    try {
+      await this.venueRepository.remove(id);
+    } catch (error) {
+      rethrowAsConflict(
+        error,
+        PgError.FOREIGN_KEY,
+        'Venue still has courts; hide it instead',
+      );
+    }
+    return venue;
   }
 
   private async getAny(id: string): Promise<Venue> {

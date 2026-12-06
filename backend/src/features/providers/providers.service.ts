@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PgError, rethrowAsConflict } from '../../common/utils/db-error';
 import { CreateProviderDto } from './dto/create-provider.dto';
 import { UpdateProviderDto } from './dto/update-provider.dto';
-import { Provider } from './entities/provider.entity';
+import { Provider, ProviderStatus } from './entities/provider.entity';
 import { ProviderRepository } from './repositories/provider.repository';
 
 @Injectable()
@@ -46,6 +46,24 @@ export class ProvidersService {
       imageUrl:
         dto.imageUrl === undefined ? undefined : dto.imageUrl.trim() || null,
     });
+    if (!updated) throw new NotFoundException('Provider not found');
+    return updated;
+  }
+
+  async activate(id: string): Promise<Provider> {
+    return this.setStatus(id, ProviderStatus.ACTIVE);
+  }
+
+  async deactivate(id: string): Promise<Provider> {
+    return this.setStatus(id, ProviderStatus.INACTIVE);
+  }
+
+  private async setStatus(
+    id: string,
+    status: ProviderStatus,
+  ): Promise<Provider> {
+    await this.findOne(id);
+    const updated = await this.repository.update(id, { status });
     if (!updated) throw new NotFoundException('Provider not found');
     return updated;
   }

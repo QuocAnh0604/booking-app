@@ -5,6 +5,8 @@ import {
 } from '@nestjs/common';
 import { CourtService } from './court.service';
 import { CourtStatus } from './entities/court.entity';
+import { Role } from '../../common/enums/role.enum';
+import type { User } from '../users/entities/user.entity';
 
 describe('CourtService', () => {
   const current = {
@@ -13,7 +15,10 @@ describe('CourtService', () => {
     categoryId: 'c1',
     name: 'Court 1',
     status: CourtStatus.ACTIVE,
+    venue: { status: 'ACTIVE', provider: { status: 'ACTIVE' } },
   };
+  const customer = { id: 'u1', role: Role.CUSTOMER } as User;
+  const staff = { id: 's1', role: Role.STAFF } as User;
   let courts: Record<string, jest.Mock>;
   let venues: Record<string, jest.Mock>;
   let categories: Record<string, jest.Mock>;
@@ -26,6 +31,7 @@ describe('CourtService', () => {
       findById: jest.fn(async () => current),
       findByVenueAndName: jest.fn(async () => null),
       search: jest.fn(async () => [[current], 1]),
+      remove: jest.fn(async () => undefined),
     };
     venues = {
       findById: jest.fn(async () => ({ id: 'v1', status: 'ACTIVE' })),
@@ -72,35 +78,54 @@ describe('CourtService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it('only lists active courts unless a status is asked for', async () => {
-    await expect(service.findAll({ page: 1, limit: 20 })).resolves.toEqual({
-      items: [current],
-      total: 1,
-      page: 1,
-      limit: 20,
-    });
+  it('lists only visible courts unless staff asks for hidden ones', async () => {
+    await expect(
+      service.findAll(customer, { page: 1, limit: 20 }),
+    ).resolves.toEqual({ items: [current], total: 1, page: 1, limit: 20 });
     expect(courts.search).toHaveBeenLastCalledWith(
       expect.objectContaining({ onlyActive: true }),
     );
-    await service.findAll({
+    // A customer cannot use status or includeInactive to see hidden courts.
+    await service.findAll(customer, {
       page: 1,
       limit: 20,
       status: CourtStatus.MAINTENANCE,
+      includeInactive: true,
     });
+    expect(courts.search).toHaveBeenLastCalledWith(
+      expect.objectContaining({ onlyActive: true, status: undefined }),
+    );
+    await service.findAll(staff, { page: 1, limit: 20, includeInactive: true });
     expect(courts.search).toHaveBeenLastCalledWith(
       expect.objectContaining({ onlyActive: false }),
     );
   });
 
-  it('hides non-active courts from findOne', async () => {
-    await expect(service.findOne('k1')).resolves.toBe(current);
+  it('hides a court from customers when it, its venue or provider is hidden', async () => {
+    await expect(service.findOne(customer, 'k1')).resolves.toBe(current);
+    for (const hidden of [
+      { ...current, status: CourtStatus.INACTIVE },
+      {
+        ...current,
+        venue: { status: 'INACTIVE', provider: { status: 'ACTIVE' } },
+      },
+      {
+        ...current,
+        venue: { status: 'ACTIVE', provider: { status: 'INACTIVE' } },
+      },
+    ]) {
+      courts.findById.mockResolvedValueOnce(hidden);
+      await expect(service.findOne(customer, 'k1')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    }
     courts.findById.mockResolvedValueOnce({
       ...current,
       status: CourtStatus.INACTIVE,
     });
-    await expect(service.findOne('k1')).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(service.findOne(staff, 'k1')).resolves.toMatchObject({
+      status: CourtStatus.INACTIVE,
+    });
   });
 
   it('updates fields, moves venue and category, checks name clash', async () => {
@@ -140,12 +165,38 @@ describe('CourtService', () => {
     await expect(service.maintenance('k1')).resolves.toMatchObject({
       status: CourtStatus.MAINTENANCE,
     });
-    await expect(service.remove('k1')).resolves.toMatchObject({
+    await expect(service.deactivate('k1')).resolves.toMatchObject({
       status: CourtStatus.INACTIVE,
     });
+    await expect(service.remove('k1')).resolves.toBe(current);
+    expect(courts.remove).toHaveBeenCalledWith('k1');
+    courts.remove.mockRejectedValueOnce({ code: '23503' });
+    await expect(service.remove('k1')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
     courts.findById.mockResolvedValueOnce(null);
     await expect(service.activate('x')).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+
+  it('saves a peak window and rejects an incomplete or reversed one', async () => {
+    await expect(
+      service.update('k1', {
+        peakPrice: 150,
+        peakStart: '17:00',
+        peakEnd: '21:00',
+      }),
+    ).resolves.toMatchObject({
+      peakPrice: 150,
+      peakStart: '17:00',
+      peakEnd: '21:00',
+    });
+    await expect(
+      service.update('k1', { peakStart: '17:00' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.update('k1', { peakStart: '21:00', peakEnd: '17:00' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

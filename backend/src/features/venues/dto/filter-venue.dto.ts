@@ -1,5 +1,13 @@
-import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  Min,
+} from 'class-validator';
 
 export class FilterVenueDto {
   @IsOptional()
@@ -22,4 +30,12 @@ export class FilterVenueDto {
   @IsOptional()
   @IsString()
   search?: string;
+
+  // Staff and admin only: also list hidden items (and items of hidden parents).
+  @IsOptional()
+  @Transform(
+    ({ value }: { value: unknown }) => value === true || value === 'true',
+  )
+  @IsBoolean()
+  includeInactive?: boolean;
 }

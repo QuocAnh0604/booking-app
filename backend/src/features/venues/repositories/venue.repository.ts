@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DeepPartial, Repository } from 'typeorm';
 import { Venue, VenueStatus } from '../entities/venue.entity';
+import { ProviderStatus } from '../../providers/entities/provider.entity';
 
 export interface VenueSearchOptions {
   page: number;
@@ -45,14 +46,22 @@ export class VenueRepository {
       query.andWhere('venue.name ILIKE :search', {
         search: `%${options.search}%`,
       });
+    query.leftJoinAndSelect('venue.provider', 'provider');
     if (options.onlyActive)
-      query.andWhere('venue.status = :status', { status: VenueStatus.ACTIVE });
+      query
+        .andWhere('venue.status = :status', { status: VenueStatus.ACTIVE })
+        .andWhere('provider.status = :providerStatus', {
+          providerStatus: ProviderStatus.ACTIVE,
+        });
     query
-      .leftJoinAndSelect('venue.provider', 'provider')
       .orderBy('venue.createdAt', 'DESC')
       .skip((options.page - 1) * options.limit)
       .take(options.limit);
     return query.getManyAndCount();
+  }
+
+  async remove(id: string): Promise<void> {
+    await this.repository.delete(id);
   }
 
   async update(id: string, data: DeepPartial<Venue>): Promise<Venue | null> {
