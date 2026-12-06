@@ -6,7 +6,6 @@ import { Booking } from '../features/bookings/entities/booking.entity';
 import { Venue } from '../features/venues/entities/venue.entity';
 import { Court } from '../features/courts/entities/court.entity';
 import { Category } from '../features/categories/entities/category.entity';
-import { CourtPricingRule } from '../features/pricing-rules/entities/court-pricing-rule.entity';
 import { RefreshToken } from '../features/auths/entities/refresh-token.entity';
 import { getEnvironment, getRequiredEnvironment } from './environment';
 export default new DataSource({
@@ -17,16 +16,7 @@ export default new DataSource({
   password: getRequiredEnvironment('DB_PASSWORD'),
   database: getRequiredEnvironment('DB_NAME'),
 
-  entities: [
-    User,
-    Provider,
-    Category,
-    Venue,
-    Court,
-    Booking,
-    CourtPricingRule,
-    RefreshToken,
-  ],
+  entities: [User, Provider, Category, Venue, Court, Booking, RefreshToken],
   migrations: ['src/database/migrations/[0-9]*.ts'],
 
   synchronize: false,
