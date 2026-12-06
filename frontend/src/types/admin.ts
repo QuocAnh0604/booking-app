@@ -5,6 +5,8 @@ export interface Provider {
   readonly phoneNumber: string | null;
   readonly description: string | null;
   readonly imageUrl: string | null;
+  /** INACTIVE hides the provider's venues and courts from customers. */
+  readonly status: 'ACTIVE' | 'INACTIVE';
   readonly createdAt: string;
   readonly updatedAt: string;
 }

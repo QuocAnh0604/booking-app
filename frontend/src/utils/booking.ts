@@ -1,4 +1,9 @@
-import type { BookingRange, BusyBooking } from '../types';
+import {
+  CANCELLATION_FREE_HOURS,
+  CANCELLATION_PARTIAL_FEE_HOURS,
+  PARTIAL_CANCELLATION_FEE_RATE,
+} from '../constants/booking';
+import type { BookingRange, BusyBooking, Court, CourtView } from '../types';
 
 export function extractBusyHours(busy: readonly BusyBooking[] | undefined): number[] {
   if (!busy?.length) return [];
@@ -46,3 +51,42 @@ export function computeRangesDurationHours(
   }
   return fallbackTo - fallbackFrom;
 }
+
+/**
+ * Price of the slot hour:00–hour+1:00 on a court, peak price inside [peakStart, peakEnd).
+ * shortcut: judges the whole hour by its start, so a peak edge at :30 is approximate here; the
+ * backend quote splits by minute and is what the booking stores.
+ */
+export function hourlyPrice(
+  court: Pick<Court, 'basePrice' | 'peakPrice' | 'peakStart' | 'peakEnd'>,
+  hour: number,
+): number {
+  const time = `${String(hour).padStart(2, '0')}:00`;
+  const inPeak =
+    court.peakPrice != null &&
+    !!court.peakStart &&
+    !!court.peakEnd &&
+    time >= court.peakStart.slice(0, 5) &&
+    time < court.peakEnd.slice(0, 5);
+  return inPeak ? (court.peakPrice as number) : court.basePrice;
+}
+
+/** Fee the owner would pay to cancel now: 0% from 24 h before start, 30% from 6 h, else 100%. */
+export function estimateCancellationFee(
+  totalPrice: number,
+  startAt: string,
+  now: Date = new Date(),
+): { rate: number; fee: number } {
+  const hoursLeft = (new Date(startAt).getTime() - now.getTime()) / 3_600_000;
+  const rate =
+    hoursLeft >= CANCELLATION_FREE_HOURS
+      ? 0
+      : hoursLeft >= CANCELLATION_PARTIAL_FEE_HOURS
+        ? PARTIAL_CANCELLATION_FEE_RATE
+        : 1;
+  return { rate, fee: Math.round(totalPrice * rate) };
+}
+
+/** Why a court that is itself shown is still hidden from customers, or null. */
+export const courtHiddenBy = (court: CourtView): string | null =>
+  court.active && !court.visible ? 'khu vực / nhà cung cấp' : null;

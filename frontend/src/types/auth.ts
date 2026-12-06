@@ -30,6 +30,6 @@ export interface RegisterRequest extends LoginRequest {
 export interface UpdateUserInput {
   readonly fullName?: string;
   readonly email?: string;
+  readonly phone?: string;
   readonly role?: Role;
-  readonly scope?: string;
 }

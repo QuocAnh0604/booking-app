@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ALL_ROLES } from '../constants';
+import { ALL_ROLES, TIME_OPTIONS } from '../constants';
 import type {
   Category,
   CourtView,
@@ -10,7 +10,9 @@ import type {
   SelectOption,
   VenueView,
 } from '../types';
-import { Button, Input, Select, Table, type TableColumn } from './ui';
+import { uploadsApi } from '../api/uploads.api';
+import { assetUrl, courtHiddenBy, getApiErrorMessage } from '../utils';
+import { Button, Input, Select, Table, useToast, type TableColumn } from './ui';
 
 interface FormField {
   readonly name: string;
@@ -18,6 +20,8 @@ interface FormField {
   readonly type?: string;
   readonly options?: readonly (string | SelectOption)[];
   readonly required?: boolean;
+  /** Custom control for values a text input cannot edit (e.g. an image upload). */
+  readonly render?: (value: unknown, onChange: (value: unknown) => void) => ReactNode;
 }
 
 interface SimpleFormProps<T extends Record<string, unknown>> {
@@ -50,7 +54,12 @@ function SimpleForm<T extends Record<string, unknown>>({
     >
       <h3>{title}</h3>
       {fields.map((field) =>
-        field.options ? (
+        field.render ? (
+          <div key={field.name}>
+            <label>{field.label}</label>
+            {field.render(form[field.name], (value) => setForm({ ...form, [field.name]: value }))}
+          </div>
+        ) : field.options ? (
           <Select
             key={field.name}
             label={field.label}
@@ -84,15 +93,26 @@ function SimpleForm<T extends Record<string, unknown>>({
   );
 }
 
+export interface RowToggle<T> {
+  readonly isActive: (row: T) => boolean;
+  readonly onToggle: (row: T) => void;
+}
+
 function rowActions<T>(
   onEdit?: (row: T) => void,
   onDelete?: (row: T) => void,
+  toggle?: RowToggle<T>,
 ): TableColumn<T> {
   return {
     key: 'act',
     title: '',
     render: (row) => (
       <div className="row">
+        {toggle && (
+          <Button size="sm" variant="ghost" onClick={() => toggle.onToggle(row)}>
+            {toggle.isActive(row) ? 'Ẩn' : 'Hiện'}
+          </Button>
+        )}
         {onEdit && (
           <Button size="sm" variant="ghost" onClick={() => onEdit(row)}>
             Sửa
@@ -108,14 +128,34 @@ function rowActions<T>(
   };
 }
 
+/** "Đang hiện" / "Đang ẩn", plus why a shown item is still hidden from customers. */
+const visibilityColumn = <T,>(
+  isActive: (row: T) => boolean,
+  hiddenBy?: (row: T) => string | null,
+): TableColumn<T> => ({
+  key: 'visibility',
+  title: 'Hiển thị',
+  render: (row) => {
+    const parent = isActive(row) ? hiddenBy?.(row) : null;
+    return (
+      <span className={isActive(row) && !parent ? 'b-ok' : 'mute'}>
+        {!isActive(row) ? 'Đang ẩn' : parent ? `Ẩn theo ${parent}` : 'Đang hiện'}
+      </span>
+    );
+  },
+});
+
 // ---- Venue ----
 export interface VenueTableProps {
   readonly rows: readonly VenueView[];
   readonly onEdit?: (venue: VenueView) => void;
   readonly onDelete?: (venue: VenueView) => void;
+  readonly onToggle?: (venue: VenueView) => void;
 }
 
-export const VenueTable = ({ rows, onEdit, onDelete }: VenueTableProps) => (
+const venueActive = (venue: VenueView) => venue.status === 'ACTIVE';
+
+export const VenueTable = ({ rows, onEdit, onDelete, onToggle }: VenueTableProps) => (
   <Table<VenueView>
     rows={rows}
     columns={[
@@ -127,7 +167,10 @@ export const VenueTable = ({ rows, onEdit, onDelete }: VenueTableProps) => (
         title: 'số sân',
         render: (venue) => <Link to={`/admin/venues/${venue.id}/courts`}>{venue.courts} sân</Link>,
       },
-      rowActions(onEdit, onDelete),
+      visibilityColumn(venueActive, (venue) =>
+        venue.provider?.status === 'INACTIVE' ? 'nhà cung cấp' : null,
+      ),
+      rowActions(onEdit, onDelete, onToggle && { isActive: venueActive, onToggle }),
     ]}
   />
 );
@@ -141,6 +184,7 @@ export interface VenueFormValues {
   readonly open?: string;
   readonly close?: string;
   readonly sport?: string;
+  readonly imageUrl?: string;
 }
 
 export interface VenueFormProps {
@@ -148,6 +192,59 @@ export interface VenueFormProps {
   readonly onSubmit: (values: VenueFormValues) => void | Promise<void>;
   readonly onCancel?: () => void;
   readonly submitting?: boolean;
+}
+
+export interface ImageUploadProps {
+  readonly value: string | undefined;
+  readonly onChange: (url: string) => void;
+}
+
+/** Picks a JPEG / PNG / WebP, uploads it at once and reports the stored path; shows a preview. */
+export function ImageUpload({ value, onChange }: ImageUploadProps) {
+  const toast = useToast();
+  const [uploading, setUploading] = useState<boolean>(false);
+
+  const pick = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setUploading(true);
+    try {
+      onChange((await uploadsApi.image(file)).url);
+    } catch (error: unknown) {
+      toast(getApiErrorMessage(error, 'Không thể tải ảnh lên.'));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="image-upload">
+      {value ? (
+        <img className="image-preview" src={assetUrl(value)} alt="Ảnh khu vực sân" />
+      ) : (
+        <div className="vimg" />
+      )}
+      <div className="row">
+        <label className="btn ghost sm">
+          {uploading ? 'Đang tải…' : value ? 'Đổi ảnh' : 'Chọn ảnh'}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            hidden
+            disabled={uploading}
+            onChange={(event) => void pick(event)}
+          />
+        </label>
+        {value && (
+          <Button type="button" size="sm" variant="ghost" onClick={() => onChange('')}>
+            Bỏ ảnh
+          </Button>
+        )}
+      </div>
+      <p className="mute" style={{ fontSize: 12 }}>JPEG, PNG hoặc WebP, tối đa 2 MB.</p>
+    </div>
+  );
 }
 
 export const VenueForm = (props: VenueFormProps) => (
@@ -158,9 +255,16 @@ export const VenueForm = (props: VenueFormProps) => (
       { name: 'name', label: 'Tên venue' },
       { name: 'address', label: 'Địa chỉ' },
       { name: 'area', label: 'Khu vực' },
-      { name: 'open', label: 'Giờ mở cửa' },
-      { name: 'close', label: 'Giờ đóng cửa' },
+      { name: 'open', label: 'Giờ mở cửa', options: TIME_OPTIONS },
+      { name: 'close', label: 'Giờ đóng cửa', options: TIME_OPTIONS },
       { name: 'sport', label: 'Môn thể thao' },
+      {
+        name: 'imageUrl',
+        label: 'Ảnh khu vực sân',
+        render: (value, onChange) => (
+          <ImageUpload value={value ? String(value) : undefined} onChange={onChange} />
+        ),
+      },
     ]}
   />
 );
@@ -170,25 +274,24 @@ export interface CourtTableProps {
   readonly rows: readonly CourtView[];
   readonly onEdit?: (court: CourtView) => void;
   readonly onDelete?: (court: CourtView) => void;
+  readonly onToggle?: (court: CourtView) => void;
 }
 
-export const CourtTable = ({ rows, onEdit, onDelete }: CourtTableProps) => (
+const courtActive = (court: CourtView) => court.active;
+
+export const CourtTable = ({ rows, onEdit, onDelete, onToggle }: CourtTableProps) => (
   <Table<CourtView>
     rows={rows}
     columns={[
       { key: 'name', title: 'Tên sân' },
       { key: 'sport', title: 'Môn' },
-      {
-        key: 'active',
-        title: 'Trạng thái',
-        render: (court) => (court.active ? 'Đang hoạt động' : 'Tạm ngưng'),
-      },
+      visibilityColumn(courtActive, courtHiddenBy),
       {
         key: 'sched',
         title: '',
         render: (court) => <Link to={`/admin/courts/${court.id}/schedule`}>Lịch và giá</Link>,
       },
-      rowActions(onEdit, onDelete),
+      rowActions(onEdit, onDelete, onToggle && { isActive: courtActive, onToggle }),
     ]}
   />
 );
@@ -239,6 +342,7 @@ export const CourtForm = ({
 
 // ---- Lịch và giá ----
 export interface SimpleActionFormProps<T> {
+  readonly initial?: T;
   readonly onSubmit: (values: T) => void | Promise<void>;
   readonly onCancel?: () => void;
   readonly submitting?: boolean;
@@ -252,48 +356,35 @@ export interface OpeningHoursFormValues {
 export const OpeningHoursForm = (props: SimpleActionFormProps<OpeningHoursFormValues>) => (
   <SimpleForm<Record<string, unknown>>
     title="Giờ mở cửa"
-    {...(props as unknown as Omit<SimpleFormProps<Record<string, unknown>>, 'title' | 'fields'>)}
     initial={{ open: '06:00', close: '22:00' }}
+    {...(props as unknown as Omit<SimpleFormProps<Record<string, unknown>>, 'title' | 'fields'>)}
     fields={[
-      { name: 'open', label: 'Mở cửa', type: 'time' },
-      { name: 'close', label: 'Đóng cửa', type: 'time' },
+      { name: 'open', label: 'Mở cửa', options: TIME_OPTIONS },
+      { name: 'close', label: 'Đóng cửa', options: TIME_OPTIONS },
     ]}
   />
 );
 
+// Empty first entry: no peak window.
+const PEAK_TIME_OPTIONS = [{ value: '', label: 'Không có' }, ...TIME_OPTIONS];
+
 export interface PriceFormValues {
   readonly normal: number | string;
   readonly peak: number | string;
+  readonly peakStart: string;
+  readonly peakEnd: string;
 }
 
 export const PriceForm = (props: SimpleActionFormProps<PriceFormValues>) => (
   <SimpleForm<Record<string, unknown>>
     title="Bảng giá"
+    initial={{ normal: 0, peak: '', peakStart: '', peakEnd: '' }}
     {...(props as unknown as Omit<SimpleFormProps<Record<string, unknown>>, 'title' | 'fields'>)}
-    initial={{ normal: 80000, peak: 120000 }}
     fields={[
       { name: 'normal', label: 'Giá thường (đ/giờ)', type: 'number' },
-      { name: 'peak', label: 'Giá cao điểm (đ/giờ)', type: 'number' },
-    ]}
-  />
-);
-
-export interface BlockSlotFormValues {
-  readonly date?: string;
-  readonly from?: number | string;
-  readonly to?: number | string;
-  readonly reason?: string;
-}
-
-export const BlockSlotForm = (props: SimpleActionFormProps<BlockSlotFormValues>) => (
-  <SimpleForm<Record<string, unknown>>
-    title="Chặn khung giờ"
-    {...(props as unknown as Omit<SimpleFormProps<Record<string, unknown>>, 'title' | 'fields'>)}
-    fields={[
-      { name: 'date', label: 'Ngày', type: 'date' },
-      { name: 'from', label: 'Từ giờ', type: 'number' },
-      { name: 'to', label: 'Đến giờ', type: 'number' },
-      { name: 'reason', label: 'Lý do' },
+      { name: 'peak', label: 'Giá cao điểm (đ/giờ, để trống nếu không có)', type: 'number' },
+      { name: 'peakStart', label: 'Giờ cao điểm bắt đầu', options: PEAK_TIME_OPTIONS },
+      { name: 'peakEnd', label: 'Giờ cao điểm kết thúc', options: PEAK_TIME_OPTIONS },
     ]}
   />
 );
@@ -303,16 +394,20 @@ export interface ProviderTableProps {
   readonly rows: readonly Provider[];
   readonly onEdit?: (provider: Provider) => void;
   readonly onDelete?: (provider: Provider) => void;
+  readonly onToggle?: (provider: Provider) => void;
 }
 
-export const ProviderTable = ({ rows, onEdit, onDelete }: ProviderTableProps) => (
+const providerActive = (provider: Provider) => provider.status !== 'INACTIVE';
+
+export const ProviderTable = ({ rows, onEdit, onDelete, onToggle }: ProviderTableProps) => (
   <Table<Provider>
     rows={rows}
     columns={[
       { key: 'name', title: 'Tên' },
       { key: 'address', title: 'Địa chỉ' },
       { key: 'phoneNumber', title: 'SĐT' },
-      rowActions(onEdit, onDelete),
+      visibilityColumn(providerActive),
+      rowActions(onEdit, onDelete, onToggle && { isActive: providerActive, onToggle }),
     ]}
   />
 );
@@ -390,7 +485,7 @@ export const UserTable = ({ rows, onEdit }: UserTableProps) => (
   <Table<PublicUser>
     rows={rows}
     columns={[
-      { key: 'fullname', title: 'Tên' },
+      { key: 'fullName', title: 'Tên' },
       { key: 'email', title: 'Email' },
       { key: 'phone', title: 'Số điện thoại' },
       { key: 'role', title: 'Vai trò' },
@@ -399,26 +494,30 @@ export const UserTable = ({ rows, onEdit }: UserTableProps) => (
   />
 );
 
-export interface RoleScopeFormValues {
+export interface UserFormValues {
   readonly id: string;
+  readonly fullName?: string;
+  readonly email?: string;
+  readonly phone?: string;
   readonly role?: Role;
-  readonly scope?: string;
 }
 
-export interface RoleScopeFormProps {
+export interface UserFormProps {
   readonly initial: PublicUser;
-  readonly onSubmit: (values: RoleScopeFormValues) => void | Promise<void>;
+  readonly onSubmit: (values: UserFormValues) => void | Promise<void>;
   readonly onCancel?: () => void;
   readonly submitting?: boolean;
 }
 
-export const RoleScopeForm = (props: RoleScopeFormProps) => (
+export const UserForm = (props: UserFormProps) => (
   <SimpleForm<Record<string, unknown>>
-    title="Vai trò và phạm vi"
+    title="Sửa người dùng"
     {...(props as unknown as Omit<SimpleFormProps<Record<string, unknown>>, 'title' | 'fields'>)}
     fields={[
+      { name: 'fullName', label: 'Họ và tên', required: true },
+      { name: 'email', label: 'Email', type: 'email', required: true },
+      { name: 'phone', label: 'Số điện thoại', type: 'tel', required: true },
       { name: 'role', label: 'Vai trò', options: ALL_ROLES },
-      { name: 'scope', label: 'Phạm vi (venue được quản lý)' },
     ]}
   />
 );

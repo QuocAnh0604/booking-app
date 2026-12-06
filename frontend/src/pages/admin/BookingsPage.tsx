@@ -5,9 +5,10 @@ import {
   ReasonDialog,
   StatusBadge,
 } from '../../components/booking';
-import { ConfirmDialog, Modal, Pagination, useToast } from '../../components/ui';
+import { ConfirmDialog, Modal, useToast } from '../../components/ui';
 import { useBookings } from '../../context/BookingContext';
 import type { BookingView, UpdateBookingInput } from '../../types';
+import { toastOutcome } from '../../utils';
 
 interface BookingActionState {
   readonly type: 'approve' | 'reject' | 'cancel';
@@ -18,15 +19,15 @@ export default function BookingsPage() {
   const toast = useToast();
   const { managementBookings, updateBooking } = useBookings();
   const [status, setStatus] = useState<string>('');
-  const [page, setPage] = useState<number>(1);
   const [action, setAction] = useState<BookingActionState | null>(null);
   const [detail, setDetail] = useState<BookingView | null>(null);
 
   const rows = managementBookings.filter((booking) => !status || booking.status === status);
   const done = (message: string, changes: UpdateBookingInput = {}) => {
-    if (action?.booking) void updateBooking(action.booking.id, changes);
+    if (action?.booking) {
+      void toastOutcome(updateBooking(action.booking.id, changes), toast, message, 'Không thể cập nhật booking.');
+    }
     setAction(null);
-    toast(message);
   };
 
   return (
@@ -40,7 +41,6 @@ export default function BookingsPage() {
         onCancel={(booking) => setAction({ type: 'cancel', booking })}
         onView={setDetail}
       />
-      <Pagination page={page} pages={1} onChange={setPage} />
       <ConfirmDialog
         open={action?.type === 'approve'}
         title="Duyệt booking?"

@@ -9,6 +9,8 @@ export interface CourtCategorySummary {
 export interface CourtVenueSummary {
   readonly id?: string;
   readonly name: string;
+  readonly openTime?: string;
+  readonly closeTime?: string;
 }
 
 export interface Court {
@@ -19,6 +21,9 @@ export interface Court {
   readonly description: string | null;
   readonly basePrice: number;
   readonly capacity: number;
+  readonly peakPrice: number | null;
+  readonly peakStart: string | null;
+  readonly peakEnd: string | null;
   readonly status: CourtStatus;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -34,6 +39,9 @@ export interface CourtInput {
   readonly description?: string;
   readonly basePrice?: number;
   readonly capacity?: number;
+  readonly peakPrice?: number | null;
+  readonly peakStart?: string | null;
+  readonly peakEnd?: string | null;
 }
 
 export interface CourtFilters {
@@ -43,6 +51,8 @@ export interface CourtFilters {
   readonly categoryId?: string;
   readonly search?: string;
   readonly status?: CourtStatus;
+  /** Staff and admin only: include hidden courts. */
+  readonly includeInactive?: boolean;
 }
 
 export interface BusyBooking {
@@ -60,42 +70,11 @@ export interface Availability {
   readonly busy: readonly BusyBooking[];
 }
 
-export interface PricingRule {
-  readonly id: string;
-  readonly courtId: string;
-  readonly name: string;
-  readonly surchargePercent: number;
-  readonly daysOfWeek: readonly number[] | null;
-  readonly startTime: string | null;
-  readonly endTime: string | null;
-  readonly validFrom: string | null;
-  readonly validTo: string | null;
-  readonly isActive: boolean;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
-
-export interface PricingRuleInput {
-  readonly name: string;
-  readonly surchargePercent: number;
-  readonly daysOfWeek?: readonly number[];
-  readonly startTime?: string;
-  readonly endTime?: string;
-  readonly validFrom?: string;
-  readonly validTo?: string;
-  readonly isActive?: boolean;
-}
-
-export interface PriceQuote {
-  readonly basePrice: number;
-  readonly hours: number;
-  readonly unitPrice: number;
-  readonly totalPrice: number;
-  readonly appliedRules: readonly string[];
-}
-
 export interface CourtView extends Court {
+  /** The court's own status is ACTIVE. */
   readonly active: boolean;
+  /** Customers can see and book it: the court, its venue and its provider are all active. */
+  readonly visible: boolean;
   readonly sport: string;
   readonly price: number;
 }

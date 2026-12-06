@@ -29,3 +29,29 @@ export function formatBookingRanges(
   }
   return formatTimeRange(fallbackFrom, fallbackTo);
 }
+
+/** "Bóng rổ 3x3" -> "bong-ro-3x3", matching the backend slug pattern. */
+export const toSlug = (value: string): string =>
+  value
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+const VND = new Intl.NumberFormat('vi-VN');
+
+/** 1724380000 -> "1.724.380.000 ₫" */
+export const formatVnd = (amount: number): string => `${VND.format(Math.round(amount))} ₫`;
+
+/**
+ * Full URL for a file the backend serves, e.g. "/uploads/x.png" -> "http://localhost:3000/uploads/x.png".
+ * Uploads live outside /api, so the API base is reduced to its origin; absolute URLs pass through.
+ */
+export function assetUrl(path: string | null | undefined): string | undefined {
+  if (!path) return undefined;
+  if (/^https?:\/\//i.test(path)) return path;
+  const apiBase = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000/api';
+  return new URL(path, new URL(apiBase, window.location.origin)).toString();
+}

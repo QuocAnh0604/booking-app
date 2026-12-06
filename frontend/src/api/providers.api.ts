@@ -10,6 +10,10 @@ export const providersApi = {
     api.post<Provider>('/providers', data).then((r) => r.data),
   update: (id: string, data: Partial<ProviderInput>): Promise<Provider> =>
     api.patch<Provider>(`/providers/${id}`, data).then((r) => r.data),
+  activate: (id: string): Promise<Provider> =>
+    api.patch<Provider>(`/providers/${id}/activate`).then((r) => r.data),
+  deactivate: (id: string): Promise<Provider> =>
+    api.patch<Provider>(`/providers/${id}/deactivate`).then((r) => r.data),
   remove: (id: string): Promise<Provider> =>
     api.delete<Provider>(`/providers/${id}`).then((r) => r.data),
 };

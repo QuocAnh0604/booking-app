@@ -47,6 +47,7 @@ export interface Booking {
   readonly note: string | null;
   readonly cancellationFee: string | null;
   readonly cancelledAt: string | null;
+  readonly cancellationReason: string | null;
   readonly confirmedAt: string | null;
   readonly rejectedAt: string | null;
   readonly rejectionReason: string | null;
@@ -72,21 +73,29 @@ export interface UpdateBookingInput extends Partial<BookingInput> {
 }
 
 export interface BookingPriceQuote {
+  readonly courtId: string;
   readonly basePrice: number;
+  readonly peakPrice: number | null;
   readonly hours: number;
+  readonly peakHours: number;
   readonly unitPrice: number;
   readonly totalPrice: number;
-  readonly appliedRules: readonly string[];
 }
 
-export interface StatusReport {
-  readonly status: BookingStatus;
-  readonly count: number;
-}
-
-export interface MonthlyReport {
-  readonly month: string;
-  readonly count: number;
+/** GET /bookings/reports/summary: one year, or one month of it (by play date, Vietnam time). */
+export interface ReportSummary {
+  readonly year: number;
+  readonly month: number | null;
+  readonly statusCounts: Readonly<Record<BookingStatus, number>>;
+  readonly total: number;
+  /** 12 entries in the year view, null in the month view. */
+  readonly monthly: readonly { readonly month: number; readonly count: number }[] | null;
+  /** Sum of totalPrice of CONFIRMED bookings in the period. */
+  readonly revenue: number;
+  /** One entry per day in the month view, null in the year view. */
+  readonly dailyRevenue: readonly { readonly day: number; readonly revenue: number }[] | null;
+  /** Years with bookings, newest first, always including the current year. */
+  readonly years: readonly number[];
 }
 
 export interface BookingView extends Omit<Booking, 'court'> {
@@ -121,9 +130,8 @@ export interface BookingConfirmState {
   readonly total: number;
 }
 
-export type CalendarCellType = 'booked' | 'hold' | 'block';
-
 export interface CalendarCell {
-  readonly type: CalendarCellType;
+  /** Coloured like the status badge in booking management. */
+  readonly status: BookingStatus;
   readonly label: string;
 }

@@ -42,7 +42,7 @@ const bookingView = (booking: Booking): BookingView => {
     from: start.getHours(),
     to: end.getHours(),
     total: Number(booking.totalPrice),
-    reason: booking.rejectionReason || '',
+    reason: booking.rejectionReason || booking.cancellationReason || '',
     customer: booking.user
       ? {
           name: customerName,
@@ -120,9 +120,9 @@ export function BookingProvider({ children }: { readonly children: ReactNode }) 
           changes.status === 'CONFIRMED'
             ? await bookingsApi.confirm(id)
             : changes.status === 'REJECTED'
-              ? await bookingsApi.reject(id)
+              ? await bookingsApi.reject(id, changes.reason)
               : changes.status === 'CANCELLED'
-                ? await bookingsApi.cancel(id)
+                ? await bookingsApi.cancel(id, changes.reason)
                 : await bookingsApi.update(id, changes);
         const item = bookingView(updated);
         setBookings((items) => items.map((booking) => (booking.id === id ? item : booking)));

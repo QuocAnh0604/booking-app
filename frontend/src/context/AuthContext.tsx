@@ -7,6 +7,7 @@ export interface AuthContextValue {
   readonly user: PublicUser | null;
   readonly login: (email: string, password: string) => Promise<PublicUser>;
   readonly logout: () => Promise<void>;
+  readonly setCurrentUser: (user: PublicUser) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -41,6 +42,11 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
     return currentUser;
   };
 
+  const setCurrentUser = (currentUser: PublicUser): void => {
+    localStorage.setItem('user', JSON.stringify(currentUser));
+    setUser(currentUser);
+  };
+
   const logout = async (): Promise<void> => {
     const refreshToken = tokenStorage.refresh();
     try {
@@ -52,5 +58,5 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
     }
   };
 
-  return <AuthContext.Provider value={{ user, login, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, login, logout, setCurrentUser }}>{children}</AuthContext.Provider>;
 }

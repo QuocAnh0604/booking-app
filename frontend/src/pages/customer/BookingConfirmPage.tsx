@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { BookingSummary, HoldCountdown } from '../../components/booking';
 import { Button, ErrorState, useToast } from '../../components/ui';
+import { useAuth } from '../../context/AuthContext';
 import { useBookings } from '../../context/BookingContext';
 import type { BookingConfirmState, BookingRange, BookingView } from '../../types';
 import { getApiErrorMessage } from '../../utils';
@@ -12,6 +13,7 @@ export default function BookingConfirmPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const { holdBooking, submitHold } = useBookings();
+  const { user } = useAuth();
   const [heldBookings, setHeldBookings] = useState<BookingView[]>([]);
   const [holding, setHolding] = useState<boolean>(true);
 
@@ -63,7 +65,7 @@ export default function BookingConfirmPage() {
           navigate(-1);
         }}
       />
-      <BookingSummary booking={state} />
+      <BookingSummary booking={{ ...state, user: user ?? undefined }} />
       <div className="row" style={{ marginTop: 16 }}>
         <Button
           onClick={async () => {

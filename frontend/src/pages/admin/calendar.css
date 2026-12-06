@@ -14,3 +14,27 @@
 .calendar-grid-title {
   margin: 0 0 10px;
 }
+
+/* Cells and legend use the status badge colour (b-info / b-ok / b-wait / b-no) as a tint. */
+.cal td.cal-cell,
+.legend-swatch {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  font-weight: 600;
+}
+.cal td.cal-cell { box-shadow: inset 3px 0 0 currentColor; }
+
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 8px 0 14px;
+  font-size: 13px;
+}
+.legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.legend-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px currentColor;
+}

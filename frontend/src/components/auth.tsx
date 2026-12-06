@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { ROLE_LABELS } from '../constants';
 import type { PublicUser } from '../types';
 import { Button, Input } from './ui';
 
@@ -119,8 +120,8 @@ export interface ProfileFormProps {
 
 export function ProfileForm({ user, onSave }: ProfileFormProps) {
   const [form, setForm] = useState<ProfileFormValues>({
-    name: user?.name || '',
-    phone: '',
+    name: user?.fullName || '',
+    phone: user?.phone || '',
     email: user?.email || '',
   });
   const set = (key: keyof ProfileFormValues) => (e: ChangeEvent<HTMLInputElement>) =>
@@ -135,6 +136,12 @@ export function ProfileForm({ user, onSave }: ProfileFormProps) {
       }}
     >
       <h3>Thông tin cá nhân</h3>
+      {user && (
+        <p className="mute">
+          Vai trò: {ROLE_LABELS[user.role]} · Tham gia từ{' '}
+          {new Date(user.createdAt).toLocaleDateString('vi-VN')}
+        </p>
+      )}
       <Input label="Họ và tên" value={form.name} onChange={set('name')} />
       <Input label="Số điện thoại" type="tel" value={form.phone} onChange={set('phone')} />
       <Input label="Email" type="email" value={form.email} onChange={set('email')} />

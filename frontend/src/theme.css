@@ -50,3 +50,10 @@
 .venue-art-3 { background: linear-gradient(135deg, var(--ink), #475569); }
 .loading-orb { border-top-color: var(--pri); }
 .error-icon { color: var(--red-ink); background: var(--tint-2); }
+
+/* Venue images (uploaded by staff) */
+.vimg.venue-photo { display: block; width: 100%; object-fit: cover; }
+.venue-banner { display: block; width: 100%; height: 260px; object-fit: cover; border-radius: 12px; margin-bottom: 16px; }
+.image-upload { display: grid; gap: 8px; margin-top: 6px; }
+.image-upload .image-preview { width: 100%; height: 160px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.image-upload label.btn { cursor: pointer; }

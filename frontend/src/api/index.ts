@@ -7,4 +7,4 @@ export { bookingsApi } from './bookings.api';
 export { categoriesApi } from './categories.api';
 export { providersApi } from './providers.api';
 export { usersApi } from './users.api';
-export { pricingRulesApi } from './pricingRules.api';
+export { uploadsApi } from './uploads.api';

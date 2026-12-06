@@ -11,6 +11,7 @@ export interface Venue {
   readonly description: string | null;
   readonly imageUrl: string | null;
   readonly status: VenueStatus;
+  readonly provider?: { readonly id: string; readonly name: string; readonly status: VenueStatus };
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -32,9 +33,13 @@ export interface VenueFilters {
   readonly limit?: number;
   readonly providerId?: string;
   readonly search?: string;
+  /** Staff and admin only: include hidden venues. */
+  readonly includeInactive?: boolean;
 }
 
 export interface VenueView extends Venue {
+  /** Customers can see it: the venue and its provider are active. */
+  readonly visible: boolean;
   readonly area: string;
   readonly open: string;
   readonly courts: number;

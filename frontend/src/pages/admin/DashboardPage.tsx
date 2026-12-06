@@ -1,54 +1,77 @@
 import { useState } from 'react';
 import {
+  DailyRevenueChart,
   MonthlyBookingChart,
-  ReportFilter,
-  StatCard,
-  StatusChart,
-} from '../../components/booking';
-import { useAdmin } from '../../context/AdminContext';
+  ReportPeriodFilter,
+  RevenueCard,
+  StatTile,
+} from '../../components/report';
+import { ErrorState, Loading } from '../../components/ui';
+import { useReportSummary } from '../../hooks/useReportSummary';
 import './dashboard.css';
 
-const MONTHS_IN_YEAR = 3;
-
 export default function DashboardPage() {
-  const [month, setMonth] = useState<string>(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  });
-  const { statusReport, monthlyReport } = useAdmin();
-  const counts: Record<string, number> = Object.fromEntries(
-    statusReport.map((item) => [item.status, item.count]),
-  );
-  const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
-  const monthlyCounts: Record<string, number> = Object.fromEntries(
-    monthlyReport.map((item) => [item.month, item.count]),
-  );
-  const monthlyData: [string, number][] = Array.from({ length: MONTHS_IN_YEAR }, (_, index) => {
-    const monthNumber = String(index + 1).padStart(2, '0');
-    const monthKey = `${new Date().getFullYear()}-${monthNumber}`;
-    return [monthKey, monthlyCounts[monthKey] || 0];
-  });
+  const [year, setYear] = useState<number>(() => new Date().getFullYear());
+  const [month, setMonth] = useState<number | null>(null);
+  const { data, loading, error, reload } = useReportSummary(year, month);
+
+  const counts = data?.statusCounts;
+  const caption = month
+    ? `Tháng ${month}/${year} · đơn đã chấp nhận`
+    : `Cả năm ${year} · đơn đã chấp nhận`;
 
   return (
     <div className="dashboard-page">
-      <div className="row sp">
-        <h2>Báo cáo</h2>
-        <ReportFilter month={month} onChange={setMonth} />
-      </div>
-      <div className="stats dashboard-stats">
-        <StatCard value={total} label="Tổng booking" />
-        <StatCard value={counts.PENDING || 0} label="Chờ duyệt" color="#b58500" />
-        <StatCard value={counts.CONFIRMED || 0} label="Đã xác nhận" color="var(--ok)" />
-        <StatCard
-          value={(counts.REJECTED || 0) + (counts.CANCELLED || 0)}
-          label="Từ chối / huỷ"
-          color="var(--bad)"
+      <header className="report-header">
+        <div>
+          <h2>Báo cáo</h2>
+          <p className="mute">Thống kê tình hình booking của hệ thống</p>
+        </div>
+        <ReportPeriodFilter
+          years={data?.years ?? [year]}
+          year={year}
+          month={month}
+          onYear={setYear}
+          onMonth={setMonth}
         />
-      </div>
-      <div className="grid dashboard-grid">
-        <MonthlyBookingChart data={monthlyData} />
-        <StatusChart counts={counts} />
-      </div>
+      </header>
+
+      {error ? (
+        <div className="report-card">
+          <ErrorState text="Không tải được báo cáo." onRetry={reload} />
+        </div>
+      ) : !data || !counts ? (
+        <div className="report-card">
+          <Loading />
+        </div>
+      ) : (
+        <div className={`report-body${loading ? ' is-loading' : ''}`}>
+          <div className="stat-row">
+            <StatTile label="Tổng số đơn" value={data.total} icon="clipboard" color="var(--ink)" />
+            <StatTile label="Đơn chấp nhận" value={counts.CONFIRMED} icon="check" color="var(--ok)" />
+            <StatTile
+              label="Đơn bị huỷ / từ chối"
+              value={counts.CANCELLED + counts.REJECTED}
+              icon="cross"
+              color="var(--bad)"
+            />
+            <StatTile label="Đơn chờ duyệt" value={counts.PENDING} icon="clock" color="#b58500" />
+            <StatTile label="Đơn bị hết hạn" value={counts.EXPIRED} icon="calendarX" color="var(--mute)" />
+          </div>
+
+          {data.monthly ? (
+            <div className="report-row year-view">
+              <MonthlyBookingChart data={data.monthly} />
+              <RevenueCard revenue={data.revenue} caption={caption} />
+            </div>
+          ) : (
+            <div className="report-row month-view">
+              <RevenueCard revenue={data.revenue} caption={caption} large />
+              <DailyRevenueChart data={data.dailyRevenue ?? []} />
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

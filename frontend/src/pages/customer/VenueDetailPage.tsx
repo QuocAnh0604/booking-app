@@ -6,7 +6,13 @@ import { CourtList, PriceTable, SelectedSlotSummary, VenueInfo } from '../../com
 import { AVAILABILITY_POLL_INTERVAL_MS } from '../../constants';
 import { useCatalog } from '../../context/CatalogContext';
 import type { Availability, BookingConfirmState } from '../../types';
-import { buildStatusByHour, extractBusyHours, hoursToRanges, toLocalDateString } from '../../utils';
+import {
+  buildStatusByHour,
+  extractBusyHours,
+  hourlyPrice,
+  hoursToRanges,
+  toLocalDateString,
+} from '../../utils';
 
 export default function VenueDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -54,10 +60,10 @@ export default function VenueDetailPage() {
   if (!venue) return <ErrorState text="Không tìm thấy venue này." />;
 
   const court = venueCourts.find((item) => item.id === activeCourtId);
-  const priceOf = (): number => court?.basePrice || venue.price || 0;
+  const priceOf = (hour: number): number => (court ? hourlyPrice(court, hour) : venue.price || 0);
   const hours = [...selected].sort((a, b) => a - b);
   const ranges = hoursToRanges(hours);
-  const total = hours.reduce((sum) => sum + priceOf(), 0);
+  const total = hours.reduce((sum, hour) => sum + priceOf(hour), 0);
   const toggle = (hour: number) =>
     setSelected((current) =>
       current.includes(hour) ? current.filter((item) => item !== hour) : [...current, hour],
@@ -97,7 +103,7 @@ export default function VenueDetailPage() {
     <div className="wrap cols">
       <div>
         <VenueInfo venue={venue} />
-        <PriceTable venue={venue} />
+        <PriceTable venue={venue} court={court} />
         <div className="row sp" style={{ marginBottom: 12 }}>
           <h3>Chọn ngày và sân</h3>
           <DatePicker

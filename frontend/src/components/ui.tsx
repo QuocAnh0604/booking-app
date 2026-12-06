@@ -135,51 +135,63 @@ export interface TableProps<T> {
   readonly columns: readonly TableColumn<T>[];
   readonly rows: readonly T[];
   readonly empty?: string;
+  /** Rows per page; the pager shows only when there is more than one page. */
+  readonly pageSize?: number;
 }
 
 export function Table<T extends object>({
   columns,
   rows,
   empty = 'Chưa có dữ liệu.',
+  pageSize = 10,
 }: TableProps<T>) {
+  const [page, setPage] = useState<number>(1);
+  const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+  // A filter or delete can shrink the list below the current page.
+  const current = Math.min(page, pages);
+  const visibleRows = rows.slice((current - 1) * pageSize, current * pageSize);
+
   if (rows.length === 0) {
     return <EmptyState text={empty} />;
   }
 
   return (
-    <div className="card tw">
-      <table>
-        <thead>
-          <tr>
-            {columns.map((column) => (
-              <th key={column.key}>{column.title}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => {
-            const rowRecord = row as Record<string, unknown>;
-            const rowKey =
-              typeof rowRecord.id === 'string' || typeof rowRecord.id === 'number'
-                ? rowRecord.id
-                : index;
-            return (
-              <tr key={rowKey}>
-                {columns.map((column) => {
-                  const rawValue = rowRecord[column.key];
-                  const cellContent: ReactNode = column.render
-                    ? column.render(row)
-                    : typeof rawValue === 'string' || typeof rawValue === 'number'
-                      ? rawValue
-                      : null;
-                  return <td key={column.key}>{cellContent}</td>;
-                })}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <div className="card tw">
+        <table>
+          <thead>
+            <tr>
+              {columns.map((column) => (
+                <th key={column.key}>{column.title}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {visibleRows.map((row, index) => {
+              const rowRecord = row as Record<string, unknown>;
+              const rowKey =
+                typeof rowRecord.id === 'string' || typeof rowRecord.id === 'number'
+                  ? rowRecord.id
+                  : index;
+              return (
+                <tr key={rowKey}>
+                  {columns.map((column) => {
+                    const rawValue = rowRecord[column.key];
+                    const cellContent: ReactNode = column.render
+                      ? column.render(row)
+                      : typeof rawValue === 'string' || typeof rawValue === 'number'
+                        ? rawValue
+                        : null;
+                    return <td key={column.key}>{cellContent}</td>;
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {pages > 1 && <Pagination page={current} pages={pages} onChange={setPage} />}
+    </>
   );
 }
 

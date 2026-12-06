@@ -12,6 +12,12 @@ export const ALL_ROLES: readonly Role[] = [
   ROLES.ADMIN,
 ];
 
+export const ROLE_LABELS: Readonly<Record<Role, string>> = {
+  CUSTOMER: 'Khách hàng',
+  STAFF: 'Nhân viên',
+  ADMIN: 'Quản trị viên',
+};
+
 export const MANAGEMENT_ROLES: readonly Role[] = [
   ROLES.ADMIN,
   ROLES.STAFF,

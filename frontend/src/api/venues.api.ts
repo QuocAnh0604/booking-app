@@ -12,6 +12,8 @@ export const venuesApi = {
     api.patch<Venue>(`/venues/${id}`, data).then((r) => r.data),
   activate: (id: string): Promise<Venue> =>
     api.patch<Venue>(`/venues/${id}/activate`).then((r) => r.data),
+  deactivate: (id: string): Promise<Venue> =>
+    api.patch<Venue>(`/venues/${id}/deactivate`).then((r) => r.data),
   remove: (id: string): Promise<Venue> =>
     api.delete<Venue>(`/venues/${id}`).then((r) => r.data),
 };

@@ -6,12 +6,25 @@ import {
 } from '../../components/admin';
 import { Button, ConfirmDialog, useToast } from '../../components/ui';
 import { useAdmin } from '../../context/AdminContext';
+import { useCatalog } from '../../context/CatalogContext';
 import type { Provider } from '../../types';
-import { getApiErrorMessage } from '../../utils';
+import { getApiErrorMessage, toastOutcome } from '../../utils';
 
 export default function ProvidersPage() {
   const toast = useToast();
-  const { providers: rows, upsertProvider, removeProvider } = useAdmin();
+  const { providers: rows, upsertProvider, removeProvider, setProviderActive } = useAdmin();
+  const { reload: reloadCatalog } = useCatalog();
+
+  // Hiding a provider also hides its venues and courts, so the catalogue is refreshed too.
+  const toggle = (provider: Provider) => {
+    const show = provider.status === 'INACTIVE';
+    void toastOutcome(
+      setProviderActive(provider.id, show).then(reloadCatalog),
+      toast,
+      show ? 'Đã hiện nhà cung cấp.' : 'Đã ẩn nhà cung cấp cùng các sân trực thuộc.',
+      'Không thể đổi trạng thái.',
+    );
+  };
   const [editing, setEditing] = useState<ProviderFormValues | null>(null);
   const [removing, setRemoving] = useState<Provider | null>(null);
   const [saving, setSaving] = useState<boolean>(false);
@@ -56,7 +69,7 @@ export default function ProvidersPage() {
         <h2>Quản lý provider</h2>
         <Button onClick={() => setEditing({})}>Thêm mới</Button>
       </div>
-      <ProviderTable rows={rows} onEdit={setEditing} onDelete={setRemoving} />
+      <ProviderTable rows={rows} onEdit={setEditing} onDelete={setRemoving} onToggle={toggle} />
       {editing && (
         <ProviderForm
           initial={editing}

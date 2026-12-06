@@ -1,6 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BOOKING_STATUS_CONFIG, CALENDAR_CELL_CLASS_MAP } from '../constants';
+import {
+  BOOKING_STATUS_CONFIG,
+  DEFAULT_CALENDAR_END_HOUR,
+  DEFAULT_CALENDAR_START_HOUR,
+} from '../constants';
 import type {
   BookingCustomerSummary,
   BookingRange,
@@ -233,101 +237,35 @@ export const BookingDetail = ({ booking, children }: BookingDetailProps) => (
     </div>
     <BookingSummary booking={booking} />
     {booking.reason && <p style={{ margin: '12px 0' }}>Lý do: {booking.reason}</p>}
+    {booking.status === 'CANCELLED' && booking.cancellationFee != null && (
+      <p style={{ margin: '12px 0' }}>
+        Phí huỷ: <b>{fmt(booking.cancellationFee)}</b>
+      </p>
+    )}
     {children}
   </div>
 );
 
 export interface CancelBookingDialogProps {
   readonly open: boolean;
+  readonly message?: string;
   readonly onConfirm: () => void;
   readonly onClose: () => void;
 }
 
-export const CancelBookingDialog = ({ open, onConfirm, onClose }: CancelBookingDialogProps) => (
+export const CancelBookingDialog = ({ open, message, onConfirm, onClose }: CancelBookingDialogProps) => (
   <ConfirmDialog
     open={open}
     danger
     title="Huỷ lịch đặt?"
     confirmText="Huỷ đặt sân"
-    message="Bạn sẽ mất khung giờ này. Thao tác không thể hoàn tác."
+    message={message ?? 'Bạn sẽ mất khung giờ này. Thao tác không thể hoàn tác.'}
     onConfirm={onConfirm}
     onClose={onClose}
   />
 );
 
 // ---- Admin ----
-export interface StatCardProps {
-  readonly value: number | string;
-  readonly label: string;
-  readonly color?: string;
-}
-
-export const StatCard = ({ value, label, color }: StatCardProps) => (
-  <div className="card stat">
-    <b style={{ color }}>{value}</b>
-    {label}
-  </div>
-);
-
-export interface ReportFilterProps {
-  readonly month: string;
-  readonly onChange: (month: string) => void;
-}
-
-export const ReportFilter = ({ month, onChange }: ReportFilterProps) => (
-  <Select
-    style={{ width: 'auto' }}
-    value={month}
-    onChange={(e) => onChange(e.target.value)}
-    options={['2026-11', '2026-10', '2026-09']}
-  />
-);
-
-export interface MonthlyBookingChartProps {
-  readonly data?: readonly (readonly [string, number])[];
-}
-
-export const MonthlyBookingChart = ({ data = [] }: MonthlyBookingChartProps) => (
-  <div className="card">
-    <h3>Booking theo tháng</h3>
-    <div className="bars monthly-bars">
-      {data.map(([monthKey, count]) => (
-        <div key={monthKey} style={{ height: `${count}%` }}>
-          <strong className="bar-value">{count}</strong>
-          <span>{monthKey}</span>
-        </div>
-      ))}
-    </div>
-  </div>
-);
-
-export const StatusChart = ({ counts }: { readonly counts: Readonly<Record<string, number>> }) => {
-  const total = Object.values(counts).reduce((a, b) => a + b, 0) || 1;
-  return (
-    <div className="card">
-      <h3>Theo trạng thái</h3>
-      {Object.entries(counts).map(([statusKey, count]) => (
-        <div key={statusKey} style={{ margin: '10px 0' }}>
-          <div className="row sp">
-            <StatusBadge status={statusKey} />
-            <span>{count}</span>
-          </div>
-          <div style={{ height: 8, background: 'var(--line)', borderRadius: 4, marginTop: 4 }}>
-            <div
-              style={{
-                height: 8,
-                width: `${(count / total) * 100}%`,
-                background: 'var(--pri)',
-                borderRadius: 4,
-              }}
-            />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-};
-
 export interface VenueCalendarListProps {
   readonly venues: readonly VenueView[];
   readonly selectedVenueId: string | null;
@@ -515,8 +453,13 @@ export interface CourtTimeGridProps {
   readonly to?: number;
 }
 
-// Lịch dạng lưới: hàng = giờ, cột = sân. cells: { 'courtId-hour': { type: 'booked'|'hold'|'block', label } }
-export function CourtTimeGrid({ courts, cells = {}, from = 7, to = 19 }: CourtTimeGridProps) {
+// Lịch dạng lưới: hàng = giờ, cột = sân. cells: { 'courtId-hour': { status, label } }, màu theo badge trạng thái.
+export function CourtTimeGrid({
+  courts,
+  cells = {},
+  from = DEFAULT_CALENDAR_START_HOUR,
+  to = DEFAULT_CALENDAR_END_HOUR,
+}: CourtTimeGridProps) {
   return (
     <div className="card tw cal">
       <table>
@@ -535,7 +478,11 @@ export function CourtTimeGrid({ courts, cells = {}, from = 7, to = 19 }: CourtTi
               {courts.map((court) => {
                 const cell = cells[`${court.id}-${hour}`];
                 return (
-                  <td key={court.id} className={cell ? CALENDAR_CELL_CLASS_MAP[cell.type] : ''}>
+                  <td
+                    key={court.id}
+                    className={cell ? `cal-cell ${BOOKING_STATUS_CONFIG[cell.status].badgeClass}` : ''}
+                    title={cell ? BOOKING_STATUS_CONFIG[cell.status].label : undefined}
+                  >
                     {cell?.label}
                   </td>
                 );
