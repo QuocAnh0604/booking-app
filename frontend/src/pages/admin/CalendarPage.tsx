@@ -15,7 +15,6 @@ const LEGEND: readonly { status: BookingStatus; text: string }[] = [
   { status: 'PENDING', text: 'Chờ duyệt' },
   { status: 'CONFIRMED', text: 'Đã xác nhận' },
   { status: 'HELD', text: 'Đang giữ chỗ' },
-  { status: 'CANCELLED', text: 'Huỷ / từ chối / hết hạn' },
 ];
 
 export default function CalendarPage() {
@@ -34,8 +33,7 @@ export default function CalendarPage() {
       Object.fromEntries(
         bookings
           .filter((booking) => booking.date === date)
-          // Live bookings go last so they win a cell shared with a cancelled / rejected / expired one.
-          .sort((a, b) => Number(LIVE.has(a.status)) - Number(LIVE.has(b.status)))
+          .filter((booking) => LIVE.has(booking.status))
           .flatMap((booking) => {
             const label = booking.customer?.name || BOOKING_STATUS_CONFIG[booking.status].label;
             return Array.from({ length: Math.max(0, booking.to - booking.from) }, (_, index) => [
