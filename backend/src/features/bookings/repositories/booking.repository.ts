@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   DeepPartial,
@@ -22,7 +23,17 @@ export class BookingRepository {
   constructor(
     @InjectRepository(Booking)
     private readonly repository: Repository<Booking>,
+    private readonly configService: ConfigService,
   ) {}
+
+  private setBookingLockTimeout(manager: EntityManager): Promise<unknown> {
+    const timeoutMs = this.configService.getOrThrow<string>(
+      'BOOKING_LOCK_TIMEOUT_MS',
+    );
+    return manager.query("SELECT set_config('lock_timeout', $1, true)", [
+      `${timeoutMs}ms`,
+    ]);
+  }
 
   findAll(): Promise<Booking[]> {
     return this.repository.find({
@@ -65,6 +76,7 @@ export class BookingRepository {
     expectedStatus?: BookingStatus,
   ): Promise<Booking | null> {
     return this.repository.manager.transaction(async (manager) => {
+      await this.setBookingLockTimeout(manager);
       await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
         courtId,
       ]);
@@ -219,6 +231,7 @@ export class BookingRepository {
     data: DeepPartial<Booking> & { courtId: string },
   ): Promise<Booking> {
     return this.repository.manager.transaction(async (manager) => {
+      await this.setBookingLockTimeout(manager);
       await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
         data.courtId,
       ]);

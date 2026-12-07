@@ -8,6 +8,7 @@ const REQUIRED_ENV_KEYS = [
   'DB_NAME',
   'JWT_ACCESS_TOKEN',
   'JWT_REFRESH_TOKEN',
+  'BOOKING_LOCK_TIMEOUT_MS',
 ] as const;
 
 export function validateEnvironment(config: Environment): Environment {
@@ -32,6 +33,11 @@ export function validateEnvironment(config: Environment): Environment {
     ) {
       throw new Error('PORT must be a valid TCP port');
     }
+  }
+
+  const bookingLockTimeoutMs = Number(config.BOOKING_LOCK_TIMEOUT_MS);
+  if (!Number.isInteger(bookingLockTimeoutMs) || bookingLockTimeoutMs < 1) {
+    throw new Error('BOOKING_LOCK_TIMEOUT_MS must be a positive integer');
   }
 
   return config;
