@@ -479,9 +479,10 @@ export const CategoryForm = (props: CategoryFormProps) => (
 export interface UserTableProps {
   readonly rows: readonly PublicUser[];
   readonly onEdit?: (user: PublicUser) => void;
+  readonly onDelete?: (user: PublicUser) => void;
 }
 
-export const UserTable = ({ rows, onEdit }: UserTableProps) => (
+export const UserTable = ({ rows, onEdit, onDelete }: UserTableProps) => (
   <Table<PublicUser>
     rows={rows}
     columns={[
@@ -489,7 +490,7 @@ export const UserTable = ({ rows, onEdit }: UserTableProps) => (
       { key: 'email', title: 'Email' },
       { key: 'phone', title: 'Số điện thoại' },
       { key: 'role', title: 'Vai trò' },
-      rowActions(onEdit),
+      rowActions(onEdit, onDelete),
     ]}
   />
 );

@@ -37,6 +37,7 @@ export interface AdminContextValue {
   readonly upsertCategory: (data: CategoryInput) => Promise<void>;
   readonly removeCategory: (id: string) => Promise<void>;
   readonly updateUser: (data: UpdateUserPayload) => Promise<void>;
+  readonly removeUser: (id: string) => Promise<void>;
   readonly reload: () => Promise<void>;
 }
 
@@ -113,6 +114,10 @@ export function AdminProvider({ children }: { readonly children: ReactNode }) {
       updateUser: async ({ id, ...data }: UpdateUserPayload): Promise<void> => {
         const updated = await usersApi.update(id, data);
         setUsers((items) => items.map((item) => (item.id === id ? updated : item)));
+      },
+      removeUser: async (id: string): Promise<void> => {
+        await usersApi.remove(id);
+        setUsers((items) => items.filter((item) => item.id !== id));
       },
       reload,
     }),

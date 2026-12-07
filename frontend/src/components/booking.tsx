@@ -307,6 +307,8 @@ export interface BookingActionsProps {
   readonly onApprove: (booking: BookingView) => void;
   readonly onReject: (booking: BookingView) => void;
   readonly onCancel: (booking: BookingView) => void;
+  readonly onEdit?: (booking: BookingView) => void;
+  readonly onDelete?: (booking: BookingView) => void;
 }
 
 export const BookingActions = ({
@@ -314,8 +316,20 @@ export const BookingActions = ({
   onApprove,
   onReject,
   onCancel,
+  onEdit,
+  onDelete,
 }: BookingActionsProps) => (
   <div className="row">
+    {onEdit && (
+      <Button size="sm" variant="ghost" onClick={() => onEdit(booking)}>
+        Sửa
+      </Button>
+    )}
+    {onDelete && (
+      <Button size="sm" variant="bad" onClick={() => onDelete(booking)}>
+        Xóa
+      </Button>
+    )}
     {booking.status === 'PENDING' && (
       <>
         <Button size="sm" onClick={() => onApprove(booking)}>
@@ -340,6 +354,8 @@ export interface BookingTableProps {
   readonly onReject: (booking: BookingView) => void;
   readonly onCancel: (booking: BookingView) => void;
   readonly onView: (booking: BookingView) => void;
+  readonly onEdit?: (booking: BookingView) => void;
+  readonly onDelete?: (booking: BookingView) => void;
 }
 
 export const BookingTable = ({
@@ -348,6 +364,8 @@ export const BookingTable = ({
   onReject,
   onCancel,
   onView,
+  onEdit,
+  onDelete,
 }: BookingTableProps) => (
   <Table<BookingView>
     rows={rows}
@@ -386,6 +404,8 @@ export const BookingTable = ({
             onApprove={onApprove}
             onReject={onReject}
             onCancel={onCancel}
+            onEdit={onEdit}
+            onDelete={onDelete}
           />
         ),
       },

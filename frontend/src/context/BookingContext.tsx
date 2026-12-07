@@ -25,6 +25,7 @@ export interface BookingContextValue {
   readonly holdBooking: (data: HoldBookingInput) => Promise<BookingView>;
   readonly submitHold: (id: string) => Promise<BookingView>;
   readonly updateBooking: (id: string, changes: UpdateBookingInput) => Promise<BookingView>;
+  readonly removeBooking: (id: string) => Promise<void>;
   readonly reload: () => Promise<void>;
 }
 
@@ -130,6 +131,11 @@ export function BookingProvider({ children }: { readonly children: ReactNode }) 
           items.map((booking) => (booking.id === id ? item : booking)),
         );
         return item;
+      },
+      removeBooking: async (id: string): Promise<void> => {
+        await bookingsApi.remove(id);
+        setBookings((items) => items.filter((booking) => booking.id !== id));
+        setManagementBookings((items) => items.filter((booking) => booking.id !== id));
       },
       reload,
     }),
