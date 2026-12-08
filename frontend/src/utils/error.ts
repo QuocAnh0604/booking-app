@@ -18,12 +18,13 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
 }
 
 /** Awaits `action` and toasts the real outcome, so a failed request never reads as saved. */
-export async function toastOutcome(
-  action: Promise<unknown>,
-  toast: (message: string) => void,
-  success: string,
-  failure: string,
-): Promise<boolean> {
+export async function
+  toastOutcome(
+    action: Promise<unknown>,
+    toast: (message: string) => void,
+    success: string,
+    failure: string,
+  ): Promise<boolean> {
   try {
     await action;
     toast(success);

@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { VenueForm, VenueTable, type VenueFormValues } from '../../components/admin';
 import { Button, ConfirmDialog, useToast } from '../../components/ui';
 import { useCatalog } from '../../context/CatalogContext';
+import { useAdmin } from '../../context/AdminContext';
 import type { VenueView } from '../../types';
 import { toastOutcome } from '../../utils';
 
 export default function VenuesPage() {
   const toast = useToast();
   const { allVenues: rows, upsertVenue, removeVenue, setVenueActive } = useCatalog();
+  const { providers } = useAdmin();
 
   const toggle = (venue: VenueView) => {
     const show = venue.status === 'INACTIVE';
@@ -26,7 +28,7 @@ export default function VenuesPage() {
       id: data.id,
       name: data.name ?? '',
       address: data.address ?? '',
-      providerId: data.providerId || rows[0]?.providerId || '',
+      providerId: data.providerId || '',
       openTime: data.open || '06:00',
       closeTime: data.close || '22:00',
       imageUrl: data.imageUrl ?? '',
@@ -60,7 +62,12 @@ export default function VenuesPage() {
         onToggle={toggle}
       />
       {editing && (
-        <VenueForm initial={editing} onSubmit={save} onCancel={() => setEditing(null)} />
+        <VenueForm
+          providers={providers}
+          initial={editing}
+          onSubmit={save}
+          onCancel={() => setEditing(null)}
+        />
       )}
       <ConfirmDialog
         open={Boolean(removing)}

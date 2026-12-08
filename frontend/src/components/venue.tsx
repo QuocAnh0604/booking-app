@@ -54,6 +54,11 @@ export const VenueCard = ({ venue }: { readonly venue: VenueView }) => (
       <p className="mute">
         {venue.area} · {venue.courts} sân · {venue.sport}
       </p>
+      {venue.provider?.phoneNumber && (
+        <p className="mute" style={{ margin: '6px 0 0', fontSize: 13 }}>
+          SĐT: {venue.provider.phoneNumber}
+        </p>
+      )}
       <b>{fmt(venue.price)}/giờ</b>
     </div>
   </Link>

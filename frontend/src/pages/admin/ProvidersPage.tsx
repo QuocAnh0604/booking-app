@@ -38,7 +38,6 @@ export default function ProvidersPage() {
         name: (data.name ?? '').trim(),
         address: (data.address ?? '').trim(),
         phoneNumber: data.phoneNumber?.trim() || undefined,
-        description: data.description?.trim() || undefined,
       });
       setEditing(null);
       toast('Đã lưu provider.');

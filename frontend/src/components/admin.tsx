@@ -159,6 +159,7 @@ export const VenueTable = ({ rows, onEdit, onDelete, onToggle }: VenueTableProps
   <Table<VenueView>
     rows={rows}
     columns={[
+      { key: 'provider', title: 'Provider', render: (venue) => venue.provider?.name || 'Chưa gán' },
       { key: 'name', title: 'Tên sân ' },
       { key: 'area', title: 'Khu vực' },
       { key: 'sport', title: 'Môn' },
@@ -183,11 +184,11 @@ export interface VenueFormValues {
   readonly area?: string;
   readonly open?: string;
   readonly close?: string;
-  readonly sport?: string;
   readonly imageUrl?: string;
 }
 
 export interface VenueFormProps {
+  readonly providers?: readonly Provider[];
   readonly initial?: VenueFormValues;
   readonly onSubmit: (values: VenueFormValues) => void | Promise<void>;
   readonly onCancel?: () => void;
@@ -247,17 +248,22 @@ export function ImageUpload({ value, onChange }: ImageUploadProps) {
   );
 }
 
-export const VenueForm = (props: VenueFormProps) => (
+export const VenueForm = ({ providers = [], ...props }: VenueFormProps) => (
   <SimpleForm<Record<string, unknown>>
     title="Venue"
     {...(props as unknown as Omit<SimpleFormProps<Record<string, unknown>>, 'title' | 'fields'>)}
     fields={[
+      {
+        name: 'providerId',
+        label: 'Provider',
+        options: providers.map((provider) => ({ value: provider.id, label: provider.name })),
+        required: true,
+      },
       { name: 'name', label: 'Tên venue' },
       { name: 'address', label: 'Địa chỉ' },
       { name: 'area', label: 'Khu vực' },
       { name: 'open', label: 'Giờ mở cửa', options: TIME_OPTIONS },
       { name: 'close', label: 'Giờ đóng cửa', options: TIME_OPTIONS },
-      { name: 'sport', label: 'Môn thể thao' },
       {
         name: 'imageUrl',
         label: 'Ảnh khu vực sân',
@@ -417,7 +423,6 @@ export interface ProviderFormValues {
   readonly name?: string;
   readonly address?: string;
   readonly phoneNumber?: string | null;
-  readonly description?: string | null;
 }
 
 export interface ProviderFormProps {
@@ -435,7 +440,6 @@ export const ProviderForm = (props: ProviderFormProps) => (
       { name: 'name', label: 'Tên', required: true },
       { name: 'address', label: 'Địa chỉ', required: true },
       { name: 'phoneNumber', label: 'SĐT', type: 'tel' },
-      { name: 'description', label: 'Mô tả' },
     ]}
   />
 );

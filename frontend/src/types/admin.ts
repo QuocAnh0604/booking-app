@@ -3,7 +3,6 @@ export interface Provider {
   readonly name: string;
   readonly address: string;
   readonly phoneNumber: string | null;
-  readonly description: string | null;
   readonly imageUrl: string | null;
   /** INACTIVE hides the provider's venues and courts from customers. */
   readonly status: 'ACTIVE' | 'INACTIVE';
@@ -16,7 +15,6 @@ export interface ProviderInput {
   readonly name: string;
   readonly address: string;
   readonly phoneNumber?: string;
-  readonly description?: string;
   readonly imageUrl?: string;
 }
 

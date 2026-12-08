@@ -66,25 +66,25 @@ export default function BookingsPage() {
       <ConfirmDialog
         open={action?.type === 'approve'}
         title="Duyệt booking?"
-        message={`Booking #${action?.booking.id} sẽ được xác nhận cho khách.`}
+        message={`Booking ${action?.booking.venue} sẽ được xác nhận cho khách.`}
         onConfirm={() => done('Đã duyệt booking.', { status: 'CONFIRMED' })}
         onClose={() => setAction(null)}
       />
       <ReasonDialog
         open={action?.type === 'reject'}
-        title={`Từ chối booking #${action?.booking.id}`}
+        title={`Từ chối booking ${action?.booking.venue}`}
         onSubmit={(reason) => done('Đã từ chối booking.', { status: 'REJECTED', reason })}
         onClose={() => setAction(null)}
       />
       <ReasonDialog
         open={action?.type === 'cancel'}
-        title={`Huỷ booking #${action?.booking.id}`}
+        title={`Huỷ booking ${action?.booking.venue}`}
         onSubmit={(reason) => done('Đã huỷ booking.', { status: 'CANCELLED', reason })}
         onClose={() => setAction(null)}
       />
       <Modal
         open={Boolean(detail)}
-        title={`Chi tiết booking #${detail?.id}`}
+        title={`Chi tiết booking ${detail?.venue}`}
         onClose={() => setDetail(null)}
       >
         {detail && (
@@ -142,7 +142,7 @@ export default function BookingsPage() {
         open={Boolean(removing)}
         danger
         title="Xóa booking?"
-        message={`Booking #${removing?.id} sẽ bị xóa vĩnh viễn. Thao tác này không thể hoàn tác.`}
+        message={`Booking ${removing?.venue} sẽ bị xóa vĩnh viễn. Thao tác này không thể hoàn tác.`}
         confirmText="Xóa booking"
         onConfirm={() => {
           if (!removing) return;
@@ -159,7 +159,7 @@ export default function BookingsPage() {
       />
       <Modal
         open={Boolean(editing)}
-        title={`Sửa booking #${editing?.booking.id}`}
+        title={`Sửa booking ${editing?.booking.venue}`}
         onClose={() => setEditing(null)}
       >
         {editing && (

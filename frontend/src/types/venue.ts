@@ -11,7 +11,12 @@ export interface Venue {
   readonly description: string | null;
   readonly imageUrl: string | null;
   readonly status: VenueStatus;
-  readonly provider?: { readonly id: string; readonly name: string; readonly status: VenueStatus };
+  readonly provider?: {
+    readonly id: string;
+    readonly name: string;
+    readonly phoneNumber: string | null;
+    readonly status: VenueStatus;
+  };
   readonly createdAt: string;
   readonly updatedAt: string;
 }
