@@ -62,7 +62,7 @@ export const CANCELLATION_FREE_HOURS = 24;
 export const CANCELLATION_PARTIAL_FEE_HOURS = 6;
 export const PARTIAL_CANCELLATION_FEE_RATE = 0.3;
 
-/** Opening / closing time choices, every 30 minutes, in the HH:mm format the API expects. */
-export const TIME_OPTIONS: readonly string[] = Array.from({ length: 48 }, (_, i) =>
-  `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`,
+/** Opening/closing and peak-time choices, every 1 hour, in the HH:mm format the API expects. */
+export const TIME_OPTIONS: readonly string[] = Array.from({ length: 24 }, (_, hour) =>
+  `${String(hour).padStart(2, '0')}:00`,
 );

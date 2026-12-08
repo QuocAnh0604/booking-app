@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ProtectedRoute, RoleGuard } from './components/guards';
 import { AdminLayout, CustomerLayout, PublicLayout } from './components/layout';
+import { ROUTES } from './constants';
 import ErrorDemoPage from './pages/ErrorDemoPage';
 import LoadingPage from './pages/LoadingPage';
 import NotFoundPage from './pages/NotFoundPage';
@@ -54,12 +55,13 @@ export default function App() {
         {/* Khách hàng */}
         <Route element={<ProtectedRoute />}>
           <Route element={<CustomerLayout />}>
-            <Route path="/home" element={<HomePage />} />
-            <Route path="/venues/:id" element={<VenueDetailPage />} />
-            <Route path="/bookings/:id/confirm" element={<BookingConfirmPage />} />
-            <Route path="/my-bookings" element={<MyBookingsPage />} />
-            <Route path="/my-bookings/:id" element={<MyBookingDetailPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
+            <Route path={ROUTES.HOME} element={<HomePage />} />
+            <Route path={ROUTES.VENUE_DETAIL} element={<VenueDetailPage />} />
+            <Route path={ROUTES.BOOKING_NEW_CONFIRM} element={<BookingConfirmPage />} />
+            <Route path={ROUTES.BOOKING_CONFIRM} element={<BookingConfirmPage />} />
+            <Route path={ROUTES.MY_BOOKINGS} element={<MyBookingsPage />} />
+            <Route path={ROUTES.MY_BOOKING_DETAIL} element={<MyBookingDetailPage />} />
+            <Route path={ROUTES.PROFILE} element={<ProfilePage />} />
           </Route>
 
           {/* Staff / Admin */}
