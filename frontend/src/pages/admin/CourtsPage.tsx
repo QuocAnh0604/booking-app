@@ -47,10 +47,20 @@ export default function CourtsPage() {
 
   const save = async (data: CourtFormValues) => {
     if (!id) return;
+    const categoryId = data.categoryId?.trim();
+    if (
+      !categoryId ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        categoryId,
+      )
+    ) {
+      toast('Vui lòng chọn môn thể thao hợp lệ.');
+      return;
+    }
     const action = upsertCourt({
       id: data.id,
       name: data.name ?? '',
-      categoryId: data.categoryId ?? '',
+      categoryId,
       venueId: id,
     });
     if (await toastOutcome(action, toast, 'Đã lưu.', 'Không thể lưu sân.')) {
@@ -67,6 +77,7 @@ export default function CourtsPage() {
       <CourtTable rows={rows} onEdit={setEditing} onDelete={setRemoving} onToggle={toggle} />
       {editing && (
         <CourtForm
+          key={`${editing.id ?? 'new'}-${categories.length}`}
           categories={categories}
           initial={editing}
           onSubmit={save}

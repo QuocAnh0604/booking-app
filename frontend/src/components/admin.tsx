@@ -326,10 +326,14 @@ export const CourtForm = ({
 }: CourtFormProps) => {
   const { sport, ...formInitial } = initial;
   void sport;
+  const initialWithCategory = {
+    ...formInitial,
+    categoryId: formInitial.categoryId ?? categories[0]?.id ?? '',
+  };
   return (
     <SimpleForm<Record<string, unknown>>
       title="Sân"
-      initial={formInitial}
+      initial={initialWithCategory}
       onSubmit={onSubmit as (values: Record<string, unknown>) => void | Promise<void>}
       onCancel={onCancel}
       submitting={submitting}

@@ -26,11 +26,12 @@ export const SearchBar = ({ value, onChange }: SearchBarProps) => (
 export interface SportFilterProps {
   readonly value: string;
   readonly onChange: (sport: string) => void;
+  readonly sports?: readonly string[];
 }
 
-export const SportFilter = ({ value, onChange }: SportFilterProps) => (
+export const SportFilter = ({ value, onChange, sports = SPORTS }: SportFilterProps) => (
   <div className="chips" style={{ margin: '16px 0' }}>
-    {[ALL_SPORTS_OPTION, ...SPORTS].map((sport) => (
+    {[ALL_SPORTS_OPTION, ...sports].map((sport) => (
       <button
         key={sport}
         className={`chip ${value === sport ? 'on' : ''}`}

@@ -8,12 +8,14 @@ import {
   type ReactNode,
 } from 'react';
 import { courtsApi } from '../api/courts.api';
+import { categoriesApi } from '../api/categories.api';
 import { venuesApi } from '../api/venues.api';
 import type {
   Availability,
   Court,
   CourtInput,
   CourtView,
+  Category,
   Venue,
   VenueInput,
   VenueView,
@@ -25,6 +27,7 @@ export interface CatalogContextValue {
   /** What customers see: hidden venues and courts (or of a hidden provider) are left out. */
   readonly venues: readonly VenueView[];
   readonly courts: readonly CourtView[];
+  readonly categories: readonly Category[];
   /** Everything, hidden included; filled for staff and admin only. */
   readonly allVenues: readonly VenueView[];
   readonly allCourts: readonly CourtView[];
@@ -45,16 +48,21 @@ const CatalogContext = createContext<CatalogContextValue | null>(null);
 const isVenueVisible = (venue: Venue): boolean =>
   venue.status === 'ACTIVE' && venue.provider?.status !== 'INACTIVE';
 
-const courtView = (court: Court, visibleVenueIds: ReadonlySet<string>): CourtView => ({
+const courtView = (
+  court: Court,
+  visibleVenueIds: ReadonlySet<string>,
+  categoryNames: ReadonlyMap<string, string>,
+): CourtView => ({
   ...court,
   active: court.status === 'ACTIVE',
   visible: court.status === 'ACTIVE' && visibleVenueIds.has(court.venueId),
-  sport: court.category?.name || '',
+  sport: court.category?.name || categoryNames.get(court.categoryId) || '',
   price: court.basePrice,
 });
 
 const venueView = (venue: Venue, courts: readonly CourtView[]): VenueView => {
   const venueCourts = courts.filter((court) => court.venueId === venue.id);
+  const sports = [...new Set(venueCourts.map((court) => court.sport).filter(Boolean))];
   const firstCourt = venueCourts[0];
   return {
     ...venue,
@@ -62,7 +70,7 @@ const venueView = (venue: Venue, courts: readonly CourtView[]): VenueView => {
     area: venue.address,
     open: `${venue.openTime}–${venue.closeTime}`,
     courts: venueCourts.length,
-    sport: firstCourt?.category?.name || '',
+    sport: sports.join(', '),
     price: firstCourt?.basePrice || 0,
     peak: firstCourt?.peakPrice ?? firstCourt?.basePrice ?? 0,
   };
@@ -72,6 +80,7 @@ export function CatalogProvider({ children }: { readonly children: ReactNode }) 
   const { user } = useAuth();
   const [venues, setVenues] = useState<VenueView[]>([]);
   const [courts, setCourts] = useState<CourtView[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -81,15 +90,22 @@ export function CatalogProvider({ children }: { readonly children: ReactNode }) 
     setError(null);
     try {
       const includeInactive = isManagementRole(user.role);
-      const [venueResult, courtResult] = await Promise.all([
+      const [venueResult, courtResult, categoryResult] = await Promise.all([
         venuesApi.list({ limit: 100, includeInactive }),
         courtsApi.list({ limit: 100, includeInactive }),
+        categoriesApi.list(),
       ]);
+      const categoryNames = new Map<string, string>(
+        categoryResult.map((category: Category) => [category.id, category.name]),
+      );
       const visibleVenueIds = new Set(
         venueResult.items.filter(isVenueVisible).map((venue) => venue.id),
       );
-      const nextCourts = courtResult.items.map((court) => courtView(court, visibleVenueIds));
+      const nextCourts = courtResult.items.map((court) =>
+        courtView(court, visibleVenueIds, categoryNames),
+      );
       setCourts(nextCourts);
+      setCategories(categoryResult);
       setVenues(venueResult.items.map((venue) => venueView(venue, nextCourts)));
     } catch (nextError: unknown) {
       setError(nextError);
@@ -127,6 +143,7 @@ export function CatalogProvider({ children }: { readonly children: ReactNode }) 
     () => ({
       venues: user ? visibleVenues : [],
       courts: user ? visibleCourts : [],
+      categories: user ? categories : [],
       allVenues: user ? venues : [],
       allCourts: user ? courts : [],
       setVenueActive: async (id: string, active: boolean): Promise<void> => {
@@ -160,7 +177,7 @@ export function CatalogProvider({ children }: { readonly children: ReactNode }) 
       },
       reload,
     }),
-    [user, venues, courts, visibleVenues, visibleCourts, loading, error, reload],
+    [user, venues, courts, categories, visibleVenues, visibleCourts, loading, error, reload],
   );
 
   return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>;
