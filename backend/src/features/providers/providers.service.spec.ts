@@ -24,7 +24,6 @@ describe('ProvidersService', () => {
       name: 'P',
       address: 'A',
       phoneNumber: null,
-      description: null,
       imageUrl: null,
     });
   });
@@ -39,12 +38,11 @@ describe('ProvidersService', () => {
   });
 
   it('updates only given fields', async () => {
-    await service.update('p1', { phoneNumber: ' 0909 ', description: '' });
+    await service.update('p1', { phoneNumber: ' 0909 ' });
     expect(repo.update).toHaveBeenCalledWith(
       'p1',
       expect.objectContaining({
         phoneNumber: '0909',
-        description: null,
         imageUrl: undefined,
       }),
     );

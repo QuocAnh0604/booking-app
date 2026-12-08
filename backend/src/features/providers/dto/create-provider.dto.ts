@@ -27,11 +27,6 @@ export class CreateProviderDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(2000)
-  description?: string;
-
-  @IsOptional()
-  @IsString()
   @MaxLength(500)
   imageUrl?: string;
 }

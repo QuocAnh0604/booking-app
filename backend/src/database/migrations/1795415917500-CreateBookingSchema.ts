@@ -30,7 +30,7 @@ export class CreateBookingSchema1795415917500 implements MigrationInterface {
     )`);
     await queryRunner.query(`CREATE TABLE IF NOT EXISTS providers (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name varchar(255) NOT NULL,
-      address varchar(255) NOT NULL, "phoneNumber" varchar(30), description text, "imageUrl" varchar(500),
+      address varchar(255) NOT NULL, "phoneNumber" varchar(30), "imageUrl" varchar(500),
       "createdAt" timestamp NOT NULL DEFAULT now(), "updatedAt" timestamp NOT NULL DEFAULT now()
     )`);
     await queryRunner.query(`CREATE TABLE IF NOT EXISTS categories (

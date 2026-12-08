@@ -27,9 +27,6 @@ export class Provider {
   @Column({ type: 'varchar', length: 30, nullable: true })
   phoneNumber!: string | null;
 
-  @Column({ type: 'text', nullable: true })
-  description!: string | null;
-
   // INACTIVE hides the provider's venues and courts from customers.
   @Column({
     type: 'enum',

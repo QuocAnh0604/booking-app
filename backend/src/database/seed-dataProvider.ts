@@ -13,7 +13,6 @@ const seedProviders = [
     name: 'Công ty Thăng Long Sports',
     address: '12 Trần Duy Hưng, Cầu Giấy, Hà Nội',
     phoneNumber: '024 3333 4444',
-    description: 'Đơn vị vận hành sân thể thao. Email: contact@thanglong.vn',
     imageUrl: 'https://images.example.com/providers/thanglong.jpg',
   },
   {
@@ -21,7 +20,6 @@ const seedProviders = [
     name: 'Riverside Active Group',
     address: '28 Nguyễn Văn Cừ, Long Biên, Hà Nội',
     phoneNumber: '024 3555 6666',
-    description: 'Đơn vị vận hành sân thể thao. Email: hello@riverside.vn',
     imageUrl: 'https://images.example.com/providers/riverside.jpg',
   },
   {
@@ -29,7 +27,6 @@ const seedProviders = [
     name: 'West Lake Sport Co.',
     address: '10 Lạc Long Quân, Tây Hồ, Hà Nội',
     phoneNumber: '024 3777 8888',
-    description: 'Đơn vị vận hành sân thể thao. Email: support@westlake.vn',
     imageUrl: 'https://images.example.com/providers/westlake.jpg',
   },
 ];

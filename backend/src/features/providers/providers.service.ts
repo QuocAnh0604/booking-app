@@ -14,7 +14,6 @@ export class ProvidersService {
       name: dto.name.trim(),
       address: dto.address.trim(),
       phoneNumber: dto.phoneNumber?.trim() || null,
-      description: dto.description?.trim() || null,
       imageUrl: dto.imageUrl?.trim() || null,
     });
   }
@@ -39,10 +38,6 @@ export class ProvidersService {
         dto.phoneNumber === undefined
           ? undefined
           : dto.phoneNumber.trim() || null,
-      description:
-        dto.description === undefined
-          ? undefined
-          : dto.description.trim() || null,
       imageUrl:
         dto.imageUrl === undefined ? undefined : dto.imageUrl.trim() || null,
     });
