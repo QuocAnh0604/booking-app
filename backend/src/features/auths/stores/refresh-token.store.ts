@@ -37,7 +37,7 @@ export class RefreshTokenStore implements RefreshTokenStoreContract {
       expiresAt: token.expiresAt,
       familyExpiresAt: token.familyExpiresAt,
       ...(token.usedAt ? { usedAt: token.usedAt } : {}),
-      ...(token.claims ? { claims: token.claims } : {}),
+      ...(token.claims ? { claims: token.claims } : {}), 
     };
   }
 

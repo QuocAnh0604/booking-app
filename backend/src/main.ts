@@ -8,9 +8,20 @@ import {
   UPLOAD_URL_PREFIX,
 } from './features/uploads/uploads.service';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import cookieParser from 'cookie-parser';
+import type { NextFunction, Request, Response } from 'express';
+
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const configService = app.get(ConfigService);
+  app.use(cookieParser());
+  app.use((request: Request, _response: Response, next: NextFunction) => {
+    const accessToken = request.cookies?.access_token;
+    if (!request.headers.authorization && accessToken) {
+      request.headers.authorization = `Bearer ${accessToken}`;
+    }
+    next();
+  });
   app.setGlobalPrefix('api');
   // Uploaded venue images, outside the /api prefix: GET /uploads/<file>.
   app.useStaticAssets(UPLOAD_DIR, {
@@ -21,7 +32,10 @@ async function bootstrap() {
     },
   });
   app.enableCors({
-    origin: configService.get<string>('CORS_ORIGIN', '*'),
+    origin: configService.get<string>(
+      'CORS_ORIGIN',
+      'http://localhost:5173',
+    ),
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true,

@@ -35,6 +35,16 @@ export class BookingRepository {
     ]);
   }
 
+  private bookingLockKey(
+    courtId: string,
+    startAt: Date,
+    endAt: Date,
+  ): string {
+    return ['booking', courtId, startAt.toISOString(), endAt.toISOString()].join(
+      ':',
+    );
+  }
+
   findAll(): Promise<Booking[]> {
     return this.repository.find({
       relations: { user: true, court: { venue: true, category: true } },
@@ -77,8 +87,16 @@ export class BookingRepository {
   ): Promise<Booking | null> {
     return this.repository.manager.transaction(async (manager) => {
       await this.setBookingLockTimeout(manager);
-      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+      const current = await manager.findOneBy(Booking, { id });
+      if (!current) return null;
+
+      const lockKey = this.bookingLockKey(
         courtId,
+        data.startAt instanceof Date ? data.startAt : current.startAt,
+        data.endAt instanceof Date ? data.endAt : current.endAt,
+      );
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        lockKey,
       ]);
       const result = await manager.update(
         Booking,
@@ -228,12 +246,21 @@ export class BookingRepository {
    * slot wait on each other inside the exclusion constraint and Postgres aborts them as deadlocks.
    */
   createOnCourt(
-    data: DeepPartial<Booking> & { courtId: string },
+    data: DeepPartial<Booking> & {
+      courtId: string;
+      startAt: Date;
+      endAt: Date;
+    },
   ): Promise<Booking> {
     return this.repository.manager.transaction(async (manager) => {
       await this.setBookingLockTimeout(manager);
-      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+      const lockKey = this.bookingLockKey(
         data.courtId,
+        data.startAt,
+        data.endAt,
+      );
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        lockKey,
       ]);
       await this.expireStaleHolds(data.courtId, manager);
       return manager.save(Booking, manager.create(Booking, data));
