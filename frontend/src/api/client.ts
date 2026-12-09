@@ -1,54 +1,32 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios';
-import type { AuthTokens } from '../types';
-import { tokenStorage } from './tokenStorage';
-
 interface RetryableRequestConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
 }
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000/api',
+  withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
 });
 
-let refreshPromise: Promise<string> | null = null;
+let refreshPromise: Promise<void> | null = null;
 
-function refreshAccessToken(): Promise<string> {
-  const refreshToken = tokenStorage.refresh();
-  if (!refreshToken) {
-    return Promise.reject(new Error('Missing refresh token'));
-  }
-
+function refreshAccessToken(): Promise<void> {
   if (!refreshPromise) {
-    refreshPromise = axios
-      .post<AuthTokens>(
-        `${api.defaults.baseURL}/auth/refresh`,
-        { refreshToken },
-        { headers: { 'Content-Type': 'application/json' } },
-      )
-      .then(({ data }) => {
-        tokenStorage.set(data);
-        return data.accessToken;
+    const pending = axios
+      .post(`${api.defaults.baseURL}/auth/refresh`, undefined, {
+        withCredentials: true,
+        headers: { 'Content-Type': 'application/json' },
       })
-      .catch((error: unknown) => {
-        tokenStorage.clear();
-        throw error;
-      })
+      .then(() => undefined)
       .finally(() => {
         refreshPromise = null;
       });
+    refreshPromise = pending;
   }
 
   return refreshPromise;
 }
-
-api.interceptors.request.use((config) => {
-  const token = tokenStorage.access();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
 
 api.interceptors.response.use(
   (response) => response,
@@ -59,16 +37,23 @@ api.interceptors.response.use(
 
     const original = error.config as RetryableRequestConfig | undefined;
     const isRefreshRequest = original?.url?.includes('/auth/refresh');
+    const isLoginRequest = original?.url?.includes('/auth/login');
+    const isRegisterRequest = original?.url?.includes('/auth/register');
 
-    if (error.response?.status !== 401 || !original || original._retry || isRefreshRequest) {
+    if (
+      error.response?.status !== 401 ||
+      !original ||
+      original._retry ||
+      isRefreshRequest ||
+      isLoginRequest ||
+      isRegisterRequest
+    ) {
       return Promise.reject(error);
     }
 
     original._retry = true;
 
-    const accessToken = await refreshAccessToken();
-    original.headers = original.headers ?? {};
-    original.headers.Authorization = `Bearer ${accessToken}`;
+    await refreshAccessToken();
     return api(original);
   },
 );

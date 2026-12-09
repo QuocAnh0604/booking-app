@@ -1,5 +1,4 @@
 export { api } from './client';
-export { tokenStorage } from './tokenStorage';
 export { authApi } from './auth.api';
 export { venuesApi } from './venues.api';
 export { courtsApi } from './courts.api';

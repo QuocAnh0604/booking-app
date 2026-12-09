@@ -1,15 +1,15 @@
-import type { AuthTokens, LoginRequest, PublicUser, RegisterRequest } from '../types';
+import type { LoginRequest, PublicUser, RegisterRequest } from '../types';
 import { api } from './client';
 
 export const authApi = {
   register: (data: RegisterRequest): Promise<PublicUser> =>
     api.post<PublicUser>('/auth/register', data).then((r) => r.data),
-  login: (data: LoginRequest): Promise<AuthTokens> =>
-    api.post<AuthTokens>('/auth/login', data).then((r) => r.data),
-  refresh: (refreshToken: string): Promise<AuthTokens> =>
-    api.post<AuthTokens>('/auth/refresh', { refreshToken }).then((r) => r.data),
-  logout: (refreshToken: string): Promise<void> =>
-    api.post<void>('/auth/logout', { refreshToken }).then((r) => r.data),
+  login: (data: LoginRequest): Promise<void> =>
+    api.post('/auth/login', data).then(() => undefined),
+  refresh: (): Promise<void> =>
+    api.post('/auth/refresh').then(() => undefined),
+  logout: (): Promise<void> =>
+    api.post('/auth/logout').then(() => undefined),
   me: (): Promise<PublicUser> =>
     api.get<PublicUser>('/auth/me').then((r) => r.data),
 };

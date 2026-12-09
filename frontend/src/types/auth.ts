@@ -12,11 +12,6 @@ export interface PublicUser {
   readonly scope?: string;
 }
 
-export interface AuthTokens {
-  readonly accessToken: string;
-  readonly refreshToken: string;
-}
-
 export interface LoginRequest {
   readonly email: string;
   readonly password: string;
