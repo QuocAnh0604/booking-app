@@ -19,6 +19,9 @@ const BASE_PRICE: Record<number, number> = {
   6: 180_000,
   7: 280_000,
   8: 220_000,
+  9: 160_000,
+  10: 95_000,
+  11: 320_000,
 };
 // Sức chứa theo category (mock không có, nên đây là giá trị giả định).
 const CAPACITY: Record<number, number> = { 1: 4, 2: 4, 3: 10, 4: 4 };
@@ -47,6 +50,9 @@ const rows: [number, number, number, string, boolean][] = [
   [19, 6, 2, 'Paddle 2', true],
   [20, 7, 3, 'Cỏ Đông 1', true],
   [21, 8, 4, 'West Lake 1', true],
+  [22, 9, 2, 'Pickleball 1', true],
+  [23, 10, 1, 'Riverside 3', true],
+  [24, 11, 3, 'Football 1', true],
 ];
 
 const seedCourts = rows.map(([n, venue, category, name, active]) => ({

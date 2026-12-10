@@ -65,6 +65,27 @@ const seedVenues = [
     address: '10 Lạc Long Quân, Tây Hồ',
     phoneNumber: '024 3777 8888',
   },
+  {
+    n: 9,
+    providerId: 1,
+    name: 'Thăng Long Pickleball Center',
+    address: '120 Trần Duy Hưng, Cầu Giấy',
+    phoneNumber: '024 3333 4444',
+  },
+  {
+    n: 10,
+    providerId: 2,
+    name: 'Riverside Badminton Arena',
+    address: '36 Nguyễn Văn Cừ, Long Biên',
+    phoneNumber: '024 3555 6666',
+  },
+  {
+    n: 11,
+    providerId: 3,
+    name: 'West Lake Football Park',
+    address: '25 Võ Chí Công, Tây Hồ',
+    phoneNumber: '024 3777 8888',
+  },
 ];
 
 async function main(): Promise<void> {
