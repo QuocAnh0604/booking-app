@@ -75,7 +75,9 @@ const check = async (name, fn) => {
   catch (e) { results.push(`FAIL ${name} — ${e.message}`); await shot(`FAIL-${name.replace(/\W+/g, '_')}`).catch(() => {}); }
 };
 const login = async (email, password) => {
-  await go(`${FE}/login`); await js('localStorage.clear()'); await go(`${FE}/login`);
+  await go(`${FE}/login`);
+  await js(`fetch(${JSON.stringify(`${API}/api/auth/logout`)}, { method: 'POST', credentials: 'include' })`);
+  await go(`${FE}/login`);
   await fill('Email', email); await fill('Mật khẩu', password); await click('Đăng nhập');
   await waitFor('!location.pathname.startsWith("/login")', 'redirect after login');
 };
@@ -217,13 +219,14 @@ await check('customer bị chặn ở /admin', async () => {
 });
 
 await check('G4 Swagger gọi API cần JWT', async () => {
-  const token = (await (await fetch(`${API}/auth/login`, {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: 'admin@booking.local', password: 'Admin@12345!' }),
-  })).json()).accessToken;
   await go(`${API}/api/docs`);
+  await js(`fetch(${JSON.stringify(`${API}/api/auth/login`)}, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ email: 'admin@booking.local', password: 'Admin@12345!' }),
+  })`);
   await waitFor('window.ui && document.querySelectorAll(".opblock").length > 0', 'swagger ui');
-  await js(`window.ui.preauthorizeApiKey('bearer', ${JSON.stringify(token)})`);
   await js(`document.querySelector('[id$="BookingController_findAll"] .opblock-summary-control').click()`);
   const btn = (t) => `[...document.querySelectorAll('.opblock.is-open button')].find((b) => b.textContent.trim() === '${t}')`;
   await waitFor(btn('Try it out'), 'try it out');
